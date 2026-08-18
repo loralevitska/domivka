@@ -1,0 +1,33 @@
+{
+  "name": "domivka",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Домівка — трекер речей у домі. Навчальний повнофункціональний проєкт: Next.js + NestJS + PostgreSQL.",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down -v && docker compose up -d",
+    "setup": "npm install && npm run -w @domivka/api prisma:generate",
+    "dev": "concurrently -n api,web -c green,cyan \"npm run -w @domivka/api dev\" \"npm run -w @domivka/web dev\"",
+    "dev:api": "npm run -w @domivka/api dev",
+    "dev:web": "npm run -w @domivka/web dev",
+    "migrate": "npm run -w @domivka/api prisma:migrate",
+    "seed": "npm run -w @domivka/api prisma:seed",
+    "studio": "npm run -w @domivka/api prisma:studio",
+    "typecheck": "npm run -w @domivka/api typecheck && npm run -w @domivka/web typecheck",
+    "build": "npm run -w @domivka/api build && npm run -w @domivka/web build",
+    "race-test": "npm run -w @domivka/api race-test",
+    "db:dump": "bash apps/api/scripts/db-dump.sh",
+    "db:restore": "bash apps/api/scripts/db-restore.sh"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "engines": {
+    "node": ">=20.11"
+  }
+}

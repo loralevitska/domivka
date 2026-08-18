@@ -1,0 +1,404 @@
+// ─────────────────────────────────────────────────────────────────────────────
+//  СХЕМА БАЗИ ДАНИХ — «Домівка»
+//
+//  Це не просто опис таблиць. Тут навмисно зібрані всі теми з блоку «B. Бази
+//  даних» твого довідника: індекси (звичайні, складені, часткові, GIN),
+//  унікальні констрейнти як інструмент боротьби з гонками, типи під гроші й
+//  час, оптимістичний лок, м'яке видалення, дерево з self-relation.
+//
+//  Читай коментарі до кожної моделі — вони пояснюють НЕ «що написано»,
+//  а «чому саме так і що зламається, якщо зробити інакше».
+//
+//  Після зміни цього файлу:
+//    npm run migrate      → створює міграцію і застосовує її
+//    npm run seed         → наповнює демо-даними
+//    npm run studio       → візуальний перегляд даних
+// ─────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  КОРИСТУВАЧ
+// ─────────────────────────────────────────────────────────────────────────────
+model User {
+  id String @id @default(uuid()) @db.Uuid
+
+  // @unique тут — це НЕ «оптимізація пошуку по email».
+  // Це єдине місце в системі, де можна гарантувати, що двох однакових email
+  // не існує. Перевірка в коді (SELECT → якщо немає → INSERT) не працює:
+  // між SELECT і INSERT є вікно, у яке пролізе паралельний запит.
+  // Правильний патерн: намагаємось вставити → ловимо помилку 23505 → 409.
+  // Дивись apps/api/src/common/filters/prisma-exception.filter.ts
+  email String @unique
+
+  // Ніколи не зберігаємо пароль. Зберігаємо bcrypt-хеш.
+  // Назва колонки навмисно passwordHash, а не password — щоб ніхто випадково
+  // не поклав сюди відкритий пароль.
+  passwordHash String
+
+  name   String
+  // Мова інтерфейсу: 'uk' | 'en'. Навмисно String, а не enum — див. коментар
+  // до Membership.role нижче.
+  locale String @default("uk")
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  memberships     Membership[]
+  ownedHouseholds Household[]  @relation("HouseholdOwner")
+  idempotencyKeys IdempotencyKey[]
+
+  @@map("users")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  ДОМОГОСПОДАРСТВО (та сама «квартира» / «дім батьків»)
+//
+//  Це і є той «конструктор», який ти хотіла: один акаунт може мати кілька
+//  домівок, у кожної свій набір кімнат, категорій і речей. Всі дані в системі
+//  скоупляться householdId — і це головний запобіжник від того, щоб один
+//  користувач побачив чужі речі (broken object-level authorization, №1 в OWASP).
+// ─────────────────────────────────────────────────────────────────────────────
+model Household {
+  id   String @id @default(uuid()) @db.Uuid
+  name String
+
+  ownerId String @db.Uuid
+  owner   User   @relation("HouseholdOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  members       Membership[]
+  locations     Location[]
+  categories    Category[]
+  items         Item[]
+  shoppingLists ShoppingList[]
+
+  @@index([ownerId])
+  @@map("households")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  ЧЛЕНСТВО: хто до якої домівки має доступ
+// ─────────────────────────────────────────────────────────────────────────────
+model Membership {
+  id String @id @default(uuid()) @db.Uuid
+
+  userId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  householdId String    @db.Uuid
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  // ЧОМУ String, А НЕ enum?
+  // PostgreSQL-enum важко змінювати: додати значення можна (ALTER TYPE ... ADD
+  // VALUE), а видалити чи перейменувати — тільки через створення нового типу і
+  // переписування колонки. У Prisma це ще й ламає міграції на проді.
+  // Дешевший і гнучкіший варіант: text + CHECK-констрейнт у БД + union-тип у
+  // TypeScript. CHECK додається в prisma/sql/extras.sql, union — у
+  // src/common/types.ts. Так БД гарантує коректність, а TS дає автокомпліт.
+  role String @default("member") // 'owner' | 'member'
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  // Один користувач — одне членство в домівці.
+  // Знову ж таки: це не оптимізація, це гарантія при паралельних запрошеннях.
+  @@unique([userId, householdId])
+  @@index([householdId])
+  @@map("memberships")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  ЛОКАЦІЯ — дерево місць зберігання
+//
+//  Кухня → тумбочка права нижня → біла коробка → (у ній лежить скотч)
+//
+//  Реалізовано як adjacency list (self-relation з parentId). Це найпростіша
+//  модель дерева; повний шлях «Кухня / Тумбочка права нижня / Біла коробка»
+//  збирається рекурсивним CTE — див. src/search/search.service.ts.
+//
+//  Альтернативи, які варто вміти назвати на співбесіді:
+//    • materialized path — зберігати рядок '/kitchen/nightstand/box' (швидко
+//      читати, дорого перейменовувати гілку);
+//    • nested sets — швидке читання піддерева, дороге вставляння;
+//    • ltree (розширення Postgres) — окремий тип із індексами під дерева.
+//  Для домашнього трекера з десятками локацій adjacency list — правильний вибір:
+//  найпростіший, а вартість рекурсивного CTE на таких обсягах нульова.
+// ─────────────────────────────────────────────────────────────────────────────
+model Location {
+  id String @id @default(uuid()) @db.Uuid
+
+  householdId String    @db.Uuid
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  // onDelete: Cascade — видалили кімнату, зникли й тумбочки в ній.
+  // Обережно: каскад по дереву видалить і всі речі всередині (див. Item).
+  parentId String?    @db.Uuid
+  parent   Location?  @relation("LocationTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children Location[] @relation("LocationTree")
+
+  name String
+  // 'room' (кімната) | 'furniture' (меблі) | 'container' (коробка, ящик, полиця)
+  kind String @default("container")
+  icon String?
+
+  sortOrder Int @default(0)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  items Item[]
+
+  // ⚠️ ВАЖЛИВА ПАСТКА, ЯКУ ВАРТО ЗРОЗУМІТИ РАЗ І НАЗАВЖДИ:
+  // У SQL два NULL вважаються РІЗНИМИ значеннями. Тому цей унікальний індекс
+  // НЕ забороняє дві кімнати з однаковою назвою на верхньому рівні
+  // (там parentId IS NULL) — БД вважає рядки різними.
+  // Лікується частковим унікальним індексом, який лежить у
+  // prisma/sql/extras.sql:
+  //   CREATE UNIQUE INDEX ... ON locations (household_id, name)
+  //   WHERE parent_id IS NULL;
+  // Перевір сама: спробуй створити дві кімнати «Кухня» до і після застосування
+  // extras.sql.
+  @@unique([householdId, parentId, name])
+  @@index([householdId, parentId])
+  @@map("locations")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  КАТЕГОРІЯ (холодильник, крупи, консервація, посуд, побутова хімія…)
+// ─────────────────────────────────────────────────────────────────────────────
+model Category {
+  id String @id @default(uuid()) @db.Uuid
+
+  householdId String    @db.Uuid
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  name String
+  slug String
+  icon String?
+
+  sortOrder Int @default(0)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  items Item[]
+
+  @@unique([householdId, slug])
+  @@index([householdId])
+  @@map("categories")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  РІЧ — центральна сутність
+// ─────────────────────────────────────────────────────────────────────────────
+model Item {
+  id String @id @default(uuid()) @db.Uuid
+
+  householdId String    @db.Uuid
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  name        String
+  description String?
+
+  // onDelete: SetNull — видалили категорію, речі лишились без категорії.
+  // Свідомий вибір: втратити класифікацію не страшно, втратити саму річ — страшно.
+  categoryId String?   @db.Uuid
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  locationId String?   @db.Uuid
+  location   Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+
+  // КІЛЬКІСТЬ — Decimal, а не Float.
+  // Float — двійковий дріб: 0.1 + 0.2 !== 0.3. Для «1.5 кг гречки» це ще
+  // терпимо, для грошей — катастрофа. Правило: усе, що рахують, — numeric.
+  // Prisma віддає Decimal-обʼєкт (не number!), тому на межі API ми його явно
+  // перетворюємо — див. src/items/item.mapper.ts. Це типова пастка, на якій
+  // падає JSON.stringify у людей, які беруть Decimal уперше.
+  quantity Decimal @default(0) @db.Decimal(12, 3)
+  unit     String  @default("шт") // шт, кг, г, л, мл, м, упак…
+
+  // Поріг «пора купувати». Якщо quantity <= minQuantity — підсвічуємо річ
+  // і пропонуємо додати в список покупок.
+  minQuantity Decimal? @db.Decimal(12, 3)
+
+  // Шлях до фото на диску (/uploads/xxx.jpg). Самі файли — не в БД:
+  // бінарники в базі роздувають бекапи й ламають реплікацію.
+  photoPath String?
+
+  notes String?
+
+  // ОПТИМІСТИЧНИЙ ЛОК.
+  // Кожен UPDATE робиться з умовою `WHERE id = ? AND version = ?` і піднімає
+  // version на 1. Якщо оновилось 0 рядків — хтось нас випередив, повертаємо 409
+  // і клієнт перечитує дані. Це захист від «Лора редагує картку скотча, і в цей
+  // самий момент її редагує хлопець — чиї зміни виживуть?».
+  // Дивись src/items/items.service.ts → update().
+  version Int @default(0)
+
+  // М'яке видалення. Річ не зникає, а помічається видаленою: історія покупок
+  // лишається, випадкове видалення можна відкотити.
+  // ⚠️ Разом із soft delete ЗАВЖДИ потрібен частковий унікальний індекс,
+  // інакше не можна буде знову створити річ з тією ж назвою (див. extras.sql).
+  deletedAt DateTime? @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  purchases         Purchase[]
+  shoppingListItems ShoppingListItem[]
+
+  // Бізнес-правило: у межах домівки назва речі унікальна.
+  // Побічний ефект — безкоштовний захист від дублів при подвійному кліку.
+  // ⚠️ Але цей індекс не враховує deletedAt, тому в extras.sql його
+  // замінює частковий: UNIQUE (household_id, lower(name)) WHERE deleted_at IS NULL.
+  @@unique([householdId, name])
+
+  // СКЛАДЕНІ ІНДЕКСИ. Порядок колонок вирішує все:
+  // (household_id, category_id) працює для WHERE household_id=? AND category_id=?
+  // і для WHERE household_id=? окремо — але НЕ для WHERE category_id=? окремо.
+  // Правило: спочатку колонки з рівністю, потім із діапазоном/сортуванням.
+  @@index([householdId, categoryId])
+  @@index([householdId, locationId])
+
+  // Індекс під keyset-пагінацію: ORDER BY created_at DESC, id DESC.
+  // Саме в такому порядку і саме з таким напрямком сортування — інакше
+  // планувальник додасть окремий Sort-крок. Перевір через EXPLAIN.
+  @@index([householdId, createdAt(sort: Desc), id(sort: Desc)])
+
+  @@map("items")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  ПОКУПКА — «де я це купила, за скільки і за яку вагу»
+//  Одна річ → багато покупок: видно історію цін і де вигідніше.
+// ─────────────────────────────────────────────────────────────────────────────
+model Purchase {
+  id String @id @default(uuid()) @db.Uuid
+
+  itemId String @db.Uuid
+  item   Item   @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  shopName String?
+  url      String?
+
+  // ГРОШІ — numeric(12,2). Не float, ніколи. Дивись коментар до Item.quantity.
+  price    Decimal? @db.Decimal(12, 2)
+  currency String   @default("UAH")
+
+  // За яку кількість заплачено: 0.5 кг, 3 шт, 10 м.
+  // Маючи price + amount, фронт рахує ціну за одиницю й показує,
+  // де було дешевше.
+  amount Decimal? @db.Decimal(12, 3)
+  unit   String?
+
+  // timestamptz, не timestamp. Зберігаємо UTC, конвертуємо в локальний час
+  // тільки на межі (у браузері). Інакше при переїзді сервера в іншу зону
+  // «вчорашні» покупки поїдуть на день.
+  purchasedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  note String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  // Під запит «останні покупки цієї речі» — рівність + сортування за спаданням.
+  @@index([itemId, purchasedAt(sort: Desc)])
+  @@map("purchases")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  СПИСОК ПОКУПОК
+// ─────────────────────────────────────────────────────────────────────────────
+model ShoppingList {
+  id String @id @default(uuid()) @db.Uuid
+
+  householdId String    @db.Uuid
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  name       String   @default("Список покупок")
+  isArchived Boolean  @default(false)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  items ShoppingListItem[]
+
+  @@index([householdId, isArchived])
+  @@map("shopping_lists")
+}
+
+model ShoppingListItem {
+  id String @id @default(uuid()) @db.Uuid
+
+  listId String       @db.Uuid
+  list   ShoppingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  // Позиція може бути привʼязана до існуючої речі (скотч закінчився)…
+  itemId String? @db.Uuid
+  item   Item?   @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  // …або бути довільним текстом («купити батарейки ААА», такої речі ще немає).
+  customName String?
+
+  quantity Decimal @default(1) @db.Decimal(12, 3)
+  unit     String  @default("шт")
+
+  isDone Boolean   @default(false)
+  doneAt DateTime? @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  // «Одна річ — одна позиція в списку». Знову ж таки NULL-пастка: для позицій
+  // з itemId = NULL цей індекс не працює, і це нормально — довільних записів
+  // може бути скільки завгодно.
+  @@unique([listId, itemId])
+  @@index([listId, isDone])
+  @@map("shopping_list_items")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  ІДЕМПОТЕНТНІСТЬ
+//
+//  Клієнт натиснув «додати в список», мережа підвисла, клієнт ретраїть —
+//  і в списку два однакові рядки. Класика.
+//
+//  Рішення: клієнт генерує UUID і шле його в заголовку Idempotency-Key.
+//  Ми записуємо ключ разом із результатом. Прийшов той самий ключ удруге —
+//  віддаємо збережену відповідь, нічого не виконуючи.
+//
+//  Саме так працює Stripe. Дивись src/common/idempotency/.
+// ─────────────────────────────────────────────────────────────────────────────
+model IdempotencyKey {
+  id String @id @default(uuid()) @db.Uuid
+
+  // Ключ скоупиться користувачем: чужий ключ не має впливати на мій запит.
+  userId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  key      String
+  endpoint String
+
+  // Хеш тіла запиту. Якщо прийшов той самий ключ, але ІНШЕ тіло —
+  // це помилка клієнта, віддаємо 422, а не мовчки старий результат.
+  requestHash String
+
+  responseStatus Int
+  responseBody   Json
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  // Ось цей індекс і робить усю роботу: він гарантує, що навіть при двох
+  // абсолютно одночасних запитах у базу пролізе тільки один — другий отримає
+  // 23505 і піде читати вже збережену відповідь.
+  @@unique([userId, key])
+  @@index([createdAt]) // під нічне прибирання старих ключів (TTL ~24 год)
+  @@map("idempotency_keys")
+}

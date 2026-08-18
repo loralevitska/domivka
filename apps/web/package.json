@@ -1,0 +1,29 @@
+{
+  "name": "@domivka/web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Фронтенд «Домівки» — Next.js (App Router) + React + TanStack Query",
+  "scripts": {
+    "dev": "next dev -p 3000 --turbopack",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit",
+    "lint": "next lint",
+    "dev:webpack": "next dev -p 3000 --webpack"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.62.7",
+    "next": "^15.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2"
+  }
+}

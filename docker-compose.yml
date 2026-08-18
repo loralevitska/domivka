@@ -1,0 +1,67 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Локальна база даних для проєкту «Домівка».
+#
+# ЧОМУ САМЕ POSTGRES, А НЕ SQLITE
+# Половина навчальних тем цього проєкту (рівні ізоляції, SELECT ... FOR UPDATE,
+# помилка 23505 на унікальному констрейнті, EXPLAIN ANALYZE, повнотекстовий
+# пошук, часткові індекси) просто не існує або поводиться інакше в SQLite.
+# Тому база — Postgres, і піднімається вона в докері, щоб нічого не ставити
+# в систему й можна було будь-коли знести все однією командою.
+#
+# ЗАПУСК:      docker compose up -d
+# ЛОГИ:        docker compose logs -f db
+# ЗУПИНКА:     docker compose down          (дані лишаються у volume)
+# ПОВНЕ СКИДАННЯ: docker compose down -v    (volume видаляється разом з даними)
+#
+# ПІДКЛЮЧИТИСЬ РУКАМИ (знадобиться для вправ з ізоляцією транзакцій):
+#   docker compose exec db psql -U domivka -d domivka
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: domivka-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: domivka
+      POSTGRES_PASSWORD: domivka
+      POSTGRES_DB: domivka
+      # Українська мова в пошуку/сортуванні працює коректніше з uk_UA,
+      # але alpine-образ має обмежений набір локалей, тому лишаємо C.UTF-8:
+      # для наших запитів (unaccent + lower) цього достатньо.
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    ports:
+      # 5433 назовні, а не 5432 — щоб не конфліктувати з Postgres,
+      # який може вже стояти в системі через brew.
+      - "5433:5432"
+    volumes:
+      - domivka-db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Healthcheck — це те саме, що /ready-ендпойнт у застосунку:
+      # «я не просто живий, я готовий приймати запити».
+      test: ["CMD-SHELL", "pg_isready -U domivka -d domivka"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Необовʼязково. Візуальний клієнт до бази, якщо не хочеться psql у терміналі.
+  # Відкривається на http://localhost:8081
+  # Логін: domivka@local.dev / пароль: domivka
+  # Хост сервера всередині докера: db, порт 5432 (НЕ 5433 — це порт назовні).
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: domivka-pgadmin
+    restart: unless-stopped
+    profiles: ["tools"] # піднімається лише через: docker compose --profile tools up -d
+    environment:
+      PGADMIN_DEFAULT_EMAIL: domivka@local.dev
+      PGADMIN_DEFAULT_PASSWORD: domivka
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    ports:
+      - "8081:80"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  domivka-db-data:

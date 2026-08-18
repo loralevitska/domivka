@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "declaration": false,
+    "removeComments": false,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "target": "ES2022",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "baseUrl": "./",
+    "incremental": true,
+    "skipLibCheck": true,
+
+    // ── Суворі перевірки. Це не бюрократія, це безкоштовні баги, знайдені
+    //    до запуску. Найкорисніші два:
+    //    strictNullChecks — TS змушує розрізняти «немає значення» і «є, але порожнє»;
+    //    noUncheckedIndexedAccess — arr[0] має тип T | undefined, а не T,
+    //    бо масив може бути порожнім. Саме тут ловляться «cannot read
+    //    properties of undefined» ще в редакторі.
+    "strict": true,
+    "strictNullChecks": true,
+    "noImplicitAny": true,
+    "noUncheckedIndexedAccess": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true,
+
+    // Nest використовує декоратори й метадані, тому потрібні ці дві опції вище.
+    "strictPropertyInitialization": false,
+    "resolveJsonModule": true
+  },
+  "include": ["src/**/*", "scripts/**/*", "prisma/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

@@ -1,0 +1,95 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/**
+ * Базові стилі. Тут навмисно мало власного CSS: усе інше — утиліти Tailwind
+ * прямо в розмітці. Так стилі не «розповзаються» по файлах і не накопичується
+ * мертвий CSS, який ніхто не наважується видалити.
+ */
+
+@layer base {
+  html {
+    /* Плавний скрол, але тільки для тих, хто не просив його вимкнути.
+       prefers-reduced-motion — не дрібниця: анімації викликають нудоту
+       в людей з вестибулярними розладами. Це частина доступності. */
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    /* Фон — темно-зелений з ледь помітним світінням угорі,
+       щоб великі темні площини не виглядали «мертвими». */
+    background-color: #0f1611;
+    background-image:
+      radial-gradient(1100px 520px at 15% -10%, rgba(79, 107, 84, 0.28), transparent 60%),
+      radial-gradient(900px 480px at 95% 0%, rgba(229, 183, 105, 0.08), transparent 55%);
+    background-attachment: fixed;
+  }
+
+  /* ФОКУС. Ніколи не прибирай outline «бо некрасиво» — заміни на свій.
+     Без видимого фокуса застосунком неможливо користуватись із клавіатури,
+     а це і люди з обмеженою рухливістю, і просто швидкі користувачі. */
+  :focus-visible {
+    outline: 2px solid #e5b769;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  /* Тапи на мобільному не мають підсвічуватись синім прямокутником iOS. */
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-forest-700/70 bg-forest-800/80 shadow-card backdrop-blur-sm;
+  }
+
+  .btn {
+    /* min-h-11 ≈ 44px — мінімальний розмір тач-цілі за рекомендаціями Apple
+       та WCAG. Кнопка 30px на телефоні промахується пальцем, і людина
+       вирішує, що «сайт не працює». */
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium
+           transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-honey-500 text-forest-950 hover:bg-honey-400 active:bg-honey-600;
+  }
+
+  .btn-ghost {
+    @apply btn border border-forest-700 bg-forest-800/60 text-sage-100 hover:bg-forest-700/60;
+  }
+
+  .btn-quiet {
+    @apply btn text-sage-200 hover:bg-forest-800/70;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-forest-700 bg-forest-900/80 px-4 py-3 text-cream
+           placeholder:text-sage-200/45 focus:border-honey-500 focus:outline-none;
+  }
+
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-sage-200;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-forest-700 bg-forest-900/70
+           px-3 py-1 text-xs text-sage-200;
+  }
+}
