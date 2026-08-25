@@ -1,0 +1,11 @@
+{
+  // Конфіг ТІЛЬКИ для збірки (nest build бере його автоматично).
+  // Головна відмінність від tsconfig.json: у include лише src.
+  // Якщо включити ще scripts і prisma (як у tsconfig.json — вони там для
+  // підсвітки й typecheck у редакторі), TypeScript вважає коренем "."
+  // і кладе результат у dist/src/main.js замість dist/main.js —
+  // і контейнер падає з MODULE_NOT_FOUND.
+  "extends": "./tsconfig.json",
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "scripts", "prisma"]
+}
