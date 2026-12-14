@@ -4,6 +4,10 @@ Domivka: a household inventory tracker. npm workspaces monorepo:
 `apps/web` (Next.js 15, React 19, TanStack Query, Tailwind) and
 `apps/api` (NestJS 11, Prisma 6, PostgreSQL 16 in Docker, Zod).
 
+## Language
+
+Everything in code, comments, docs and git (issues, commit messages, PR titles and descriptions) is in English, except proper names. User-facing app content may be Ukrainian. Write code comments only when truly necessary.
+
 ## Setup (fresh checkout)
 
 ```bash
