@@ -15,10 +15,6 @@ export default function RoomsPage() {
   const { householdId } = useHousehold();
   const { data, isLoading, isError, refetch } = useLocationTree(householdId);
 
-  // Мутація замість «сирого» api.post + ручної інвалідації.
-  // Уся логіка оновлення кешу живе в одному місці (lib/queries.ts), тому
-  // неможливо забути скинути щось одне — саме так і зʼявляються інтерфейси,
-  // де дані «оновлюються не скрізь».
   const createLocation = useCreateLocation(householdId ?? '');
 
   const [name, setName] = useState('');

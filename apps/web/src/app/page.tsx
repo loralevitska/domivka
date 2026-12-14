@@ -11,14 +11,6 @@ import { useI18n } from '@/i18n/i18n-context';
 import { useHousehold } from '@/lib/household-context';
 import { useStats } from '@/lib/queries';
 
-/**
- * ГОЛОВНА.
- *
- * Порядок блоків обраний під головний сценарій: людина відкриває застосунок,
- * бо ЩОСЬ ШУКАЄ. Тому пошук — найперший елемент, ще до статистики.
- * Це і є «user-friendly» у прикладному сенсі: не «красиво», а «найчастіша
- * дія доступна за нуль кліків».
- */
 export default function DashboardPage() {
   const { t } = useI18n();
   const router = useRouter();
@@ -40,9 +32,6 @@ export default function DashboardPage() {
             value={query}
             onDebouncedChange={(value) => {
               setQuery(value);
-              // Перекидаємо на сторінку пошуку, щойно набралось 2+ символи.
-              // Пошук у нас — окремий маршрут, а не модалка: так посилання
-              // на результат можна переслати («ось де лежить кетчуп»).
               if (value.trim().length >= 2) {
                 router.push(`/search?q=${encodeURIComponent(value.trim())}`);
               }
@@ -89,8 +78,6 @@ export default function DashboardPage() {
             {data.recent.length > 0 && householdId ? (
               <ItemGrid items={data.recent} householdId={householdId} />
             ) : (
-              // Порожній стан завжди каже, ЩО зробити далі, а не просто
-              // «даних немає». Без цієї кнопки людина закриє застосунок.
               <EmptyState
                 icon="🌿"
                 title={t('dashboard.emptyTitle')}

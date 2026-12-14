@@ -7,28 +7,6 @@ import { useAddPurchase, useRemovePurchase } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
 import type { PurchaseResponse } from '@/lib/types';
 
-/**
- * ═════════════════════════════════════════════════════════════════════════════
- *  МІСЦЯ ПОКУПКИ — «де це можна купити»
- *
- *  ── ЧОМУ ЦЕ ОКРЕМА СУТНІСТЬ, А НЕ ПОЛЕ `url` У РЕЧІ ──────────────────────
- *  Одну річ купують у різних місцях, за різну ціну й за різну кількість.
- *  Коли в улюбленому магазині розкупили — потрібен запасний варіант під
- *  рукою, а не спогад «десь бачила дешевше».
- *
- *  Це рівно та ситуація, коли «додам ще одну колонку» — неправильна
- *  відповідь. Ознака та сама, що і в підручнику: якщо в назві колонки
- *  зʼявляється число (`url2`, `shop2`), значить, потрібна окрема таблиця
- *  зі звʼязком один-до-багатьох. У схемі це `Purchase` з `itemId`
- *  та індексом `(itemId, purchasedAt DESC)` — див. prisma/schema.prisma.
- *
- *  ── ЧОМУ ЦЕ НЕ ЧАСТИНА ФОРМИ РЕДАГУВАННЯ РЕЧІ ────────────────────────────
- *  Форма речі зберігається цілком, з перевіркою версії (оптимістичний лок).
- *  Додавання місця покупки — окрема, незалежна дія: воно не конфліктує
- *  з тим, що хтось паралельно змінює назву чи кількість.
- *  Тому це окремі ендпойнти й окремі кнопки — і жодних 409 на рівному місці.
- * ═════════════════════════════════════════════════════════════════════════════
- */
 export function PurchaseEditor({
   householdId,
   itemId,
@@ -70,7 +48,6 @@ export function PurchaseEditor({
     event.preventDefault();
     setError(null);
 
-    // Хоч щось має бути заповнене — інакше в історії зʼявиться порожній рядок.
     if (!shopName.trim() && !url.trim() && !price) {
       setError('Заповніть хоча б магазин, посилання або ціну');
       return;
@@ -79,9 +56,6 @@ export function PurchaseEditor({
     addPurchase.mutate(
       {
         shopName: shopName.trim() || undefined,
-        // ⚠️ Zod на бекенді вимагає валідний URL. Найчастіша причина 400 тут —
-        // адреса без схеми ('rozetka.com.ua'). Дописуємо https:// самі,
-        // бо змушувати людину друкувати протокол — це знущання.
         url: url.trim() ? normalizeUrl(url.trim()) : undefined,
         price: price === '' ? undefined : Number(price),
         currency: 'UAH',
@@ -115,8 +89,6 @@ export function PurchaseEditor({
       {purchases.length > 0 ? (
         <ul className="mt-3 divide-y divide-forest-700/70">
           {purchases.map((purchase) => (
-            // key — id з бази. Список змінюється (додаємо, видаляємо),
-            // тому індекс тут був би справжнім багом, а не стилістикою.
             <li key={purchase.id} className="py-3">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="font-medium">{purchase.shopName ?? '—'}</span>
@@ -161,8 +133,6 @@ export function PurchaseEditor({
                 <a
                   href={purchase.url}
                   target="_blank"
-                  // noopener — щоб відкрита сторінка не отримала доступ
-                  // до window.opener і не змогла підмінити нашу вкладку.
                   rel="noopener noreferrer"
                   className="mt-1 inline-block max-w-full truncate text-sm text-honey-500 hover:underline"
                 >
@@ -255,9 +225,8 @@ export function PurchaseEditor({
             <input
               id="p-url"
               className="input"
-              // type="url" тут НЕ ставимо навмисно: нативна валідація браузера
-              // відхилила б 'rozetka.com.ua' без https://, а ми якраз хочемо
-              // це прийняти й дописати протокол самі.
+              // No type="url": native validation would reject addresses without a scheme,
+              // which we accept and prefix with https://.
               value={url}
               onChange={(event) => setUrl(event.target.value)}
               placeholder="rozetka.com.ua/…"
@@ -306,17 +275,15 @@ export function PurchaseEditor({
   );
 }
 
-/** 'rozetka.com.ua/x' → 'https://rozetka.com.ua/x' */
 function normalizeUrl(value: string): string {
   return /^https?:\/\//i.test(value) ? value : `https://${value}`;
 }
 
-/** Показуємо домен замість полотна на 200 символів. */
 function prettyHost(value: string): string {
   try {
     return new URL(value).hostname.replace(/^www\./, '');
   } catch {
-    // Некоректний URL не має ламати рендер усього списку.
+    // A malformed URL must not break rendering of the whole list.
     return '';
   }
 }

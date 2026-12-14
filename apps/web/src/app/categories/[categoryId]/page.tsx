@@ -10,11 +10,6 @@ import { useHousehold } from '@/lib/household-context';
 import { useCategoryContents } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
 
-/**
- * ВМІСТ КАТЕГОРІЇ.
- * Той самий сценарій, що ти описувала: «заходжу в Консервацію і бачу —
- * компот 1 банка, кукурудза 2 банки, аджика 1 банка».
- */
 export default function CategoryPage() {
   const { t } = useI18n();
   const params = useParams<{ categoryId: string }>();

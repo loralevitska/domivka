@@ -13,19 +13,6 @@ import {
 } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
 
-/**
- * ═════════════════════════════════════════════════════════════════════════════
- *  СПИСОК ПОКУПОК
- *
- *  Найцікавіше тут — оптимістичні оновлення чекбоксів.
- *  Сценарій: людина в магазині, інтернет ледь дихає. Якщо чекати відповіді
- *  сервера на кожну позначку, застосунок здаватиметься зламаним.
- *  Тому позначка ставиться миттєво, а при помилці ВІДКОЧУЄТЬСЯ.
- *
- *  Уся механіка (cancelQueries → знімок → оптимістичний стан → відкат →
- *  інвалідація) розписана в lib/queries.ts → useToggleShoppingItem.
- * ═════════════════════════════════════════════════════════════════════════════
- */
 export default function ShoppingListPage() {
   const { t } = useI18n();
   const { householdId } = useHousehold();
@@ -45,9 +32,6 @@ export default function ShoppingListPage() {
 
     addItem.mutate({ customName: name, quantity: 1, unit: 'шт' });
 
-    // Очищаємо поле одразу, не чекаючи відповіді. Якщо запит упаде,
-    // React Query покаже помилку — але набирати заново не доведеться,
-    // бо позиція вже показана оптимістично на рівні кешу списку.
     setDraft('');
   }
 
@@ -85,11 +69,6 @@ export default function ShoppingListPage() {
             <ul className="card divide-y divide-forest-700/70">
               {pending.map((entry) => (
                 <li key={entry.id} className="flex items-center gap-3 px-4 py-3">
-                  {/*
-                    <label> обгортає чекбокс і текст: тап по назві теж
-                    перемикає позначку. На телефоні влучити в саму галочку
-                    18×18 px майже неможливо.
-                  */}
                   <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3">
                     <input
                       type="checkbox"
@@ -112,8 +91,6 @@ export default function ShoppingListPage() {
                     <button
                       type="button"
                       onClick={() => markPurchased.mutate({ entryId: entry.id })}
-                      // title для миші, aria-label для скрінрідера.
-                      // Кнопка з одного емодзі без назви — німа кнопка.
                       title={t('shopping.markBought')}
                       aria-label={`${t('shopping.markBought')}: ${entry.name}`}
                       className="btn-quiet px-2"

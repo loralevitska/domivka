@@ -21,20 +21,6 @@ import type {
   ShoppingList,
 } from './types';
 
-/**
- * ═════════════════════════════════════════════════════════════════════════════
- *  КЛЮЧІ КЕШУ
- *
- *  Ієрархічні масиви, а не рядки. Це не стиль, це механіка:
- *  invalidateQueries({ queryKey: ['items', householdId] }) скине ВСІ запити,
- *  чий ключ починається з цього префікса — і список, і фільтри, і сторінки.
- *  З рядковими ключами довелося б перелічувати їх руками й неминуче забути один.
- *
- *  Правило: ключ має містити все, від чого залежить відповідь. Забула
- *  householdId у ключі — і при перемиканні домівки побачиш чужі дані з кешу.
- *  Це один із найнеприємніших багів, бо виглядає як витік даних.
- * ═════════════════════════════════════════════════════════════════════════════
- */
 export const queryKeys = {
   me: ['me'] as const,
   households: ['households'] as const,
@@ -53,14 +39,10 @@ export const queryKeys = {
   search: (householdId: string, query: string) => ['search', householdId, query] as const,
 };
 
-// ── ЧИТАННЯ ─────────────────────────────────────────────────────────────────
-
 export function useStats(householdId: string | null) {
   return useQuery({
     queryKey: queryKeys.stats(householdId ?? ''),
     queryFn: ({ signal }) => api.get<DashboardStats>(`/households/${householdId}/items/stats`, signal),
-    // enabled — захист від запиту з householdId === null.
-    // Без нього React Query сходить на /households/null/... і отримає 400.
     enabled: Boolean(householdId),
   });
 }
@@ -80,16 +62,6 @@ export function useHouseholdDetail(householdId: string | null) {
   });
 }
 
-/**
- * СПИСОК РЕЧЕЙ — нескінченний скрол на keyset-пагінації.
- *
- * useInfiniteQuery і курсорна пагінація створені одне для одного:
- * getNextPageParam просто бере nextCursor із попередньої сторінки.
- * З OFFSET-пагінацією тут була б додаткова проблема — «зсув сторінок»:
- * поки ти гортаєш, хтось додав річ, і один елемент показується двічі
- * (або зникає). Keyset від цього не страждає: курсор привʼязаний до рядка,
- * а не до порядкового номера.
- */
 export function useItems(
   householdId: string | null,
   filters: { categoryId?: string; locationId?: string; lowOnly?: boolean } = {},
@@ -164,21 +136,6 @@ export function useShoppingList(householdId: string | null) {
   });
 }
 
-/**
- * ПОШУК.
- *
- * Тут показані ТРИ речі, які React Query дає з коробки і які інакше
- * довелося б писати руками:
- *
- *  1. ДЕДУПЛІКАЦІЯ. Два компоненти запитали той самий queryKey одночасно —
- *     мережевий запит буде ОДИН.
- *  2. КЕШУВАННЯ за ключем. Користувач стер літеру й повернув її назад —
- *     результат візьметься з кешу миттєво, без запиту.
- *  3. СКАСУВАННЯ. signal прокидається у fetch, і застарілий запит реально
- *     обривається. Саме це рятує від race condition, коли повільна відповідь
- *     на «ск» приходить ПІСЛЯ швидкої відповіді на «скотч» і затирає її.
- *     Детальний розбір — у components/search-box.tsx.
- */
 export function useSearch(householdId: string | null, query: string) {
   return useQuery({
     queryKey: queryKeys.search(householdId ?? '', query),
@@ -189,36 +146,12 @@ export function useSearch(householdId: string | null, query: string) {
       ),
     enabled: Boolean(householdId) && query.trim().length >= 2,
 
-    // Поки вантажиться новий запит — показуємо попередні результати замість
-    // порожнього екрана. Список не «блимає» на кожній натиснутій літері.
     placeholderData: (previous) => previous,
 
-    // Результати пошуку не протухають миттєво: 30 секунд достатньо,
-    // щоб гортання туди-сюди не смикало мережу.
     staleTime: 30_000,
   });
 }
 
-// ── ЗМІНИ ───────────────────────────────────────────────────────────────────
-
-/**
- * ⭐ ЗМІНА КІЛЬКОСТІ З ОПТИМІСТИЧНИМ ОНОВЛЕННЯМ
- *
- * Це та частина фронтенду, яку питають найчастіше після useEffect.
- *
- * ЯК ЦЕ ПРАЦЮЄ (чотири кроки, кожен обовʼязковий):
- *   onMutate   — скасувати активні запити (інакше відповідь у польоті
- *                затре наш оптимістичний стан), зберегти знімок кешу
- *                й одразу намалювати очікуваний результат;
- *   onError    — відкотити кеш зі знімка. Без цього при помилці на екрані
- *                лишиться значення, якого на сервері немає, — і людина
- *                піде в магазин за тим, що вдома є;
- *   onSettled  — інвалідувати й перечитати правду з сервера;
- *   повернене з onMutate значення приходить у onError як context.
- *
- * ⚠️ cancelQueries — крок, який пропускають найчастіше, і саме він
- * перетворює оптимістичне оновлення на джерело мерехтіння.
- */
 export function useAdjustQuantity(householdId: string) {
   const queryClient = useQueryClient();
 
@@ -231,6 +164,7 @@ export function useAdjustQuantity(householdId: string) {
 
     onMutate: async ({ itemId, delta }) => {
       const detailKey = queryKeys.item(householdId, itemId);
+      // Cancel in-flight fetches so they don't overwrite the optimistic update.
       await queryClient.cancelQueries({ queryKey: detailKey });
 
       const previous = queryClient.getQueryData<ItemDetail>(detailKey);
@@ -251,7 +185,6 @@ export function useAdjustQuantity(householdId: string) {
     },
 
     onSettled: (_data, _error, variables) => {
-      // Скидаємо і картку, і всі списки: кількість видно в обох місцях.
       void queryClient.invalidateQueries({ queryKey: queryKeys.item(householdId, variables.itemId) });
       void queryClient.invalidateQueries({ queryKey: ['items', householdId] });
       void queryClient.invalidateQueries({ queryKey: queryKeys.stats(householdId) });
@@ -267,9 +200,7 @@ export function useAddToShoppingList(householdId: string) {
       api.post<{ id: string; name: string }>(
         `/households/${householdId}/shopping-list/items`,
         input,
-        // Ключ генерується ОДИН РАЗ на виклик мутації. React Query при
-        // ретраї викличе mutationFn заново — і згенерує новий ключ.
-        // Для повної коректності ключ треба зберігати у змінних мутації.
+        // A retry calls mutationFn again and gets a new key.
         { idempotencyKey: newIdempotencyKey() },
       ),
     onSuccess: () => {
@@ -285,8 +216,6 @@ export function useToggleShoppingItem(householdId: string) {
     mutationFn: ({ entryId, isDone }: { entryId: string; isDone: boolean }) =>
       api.patch(`/households/${householdId}/shopping-list/items/${entryId}`, { isDone }),
 
-    // Оптимістично — бо в магазині зі слабким інтернетом чекати відповіді
-    // на кожен чекбокс нестерпно.
     onMutate: async ({ entryId, isDone }) => {
       const key = queryKeys.shoppingList(householdId);
       await queryClient.cancelQueries({ queryKey: key });
@@ -348,19 +277,6 @@ export function useDeleteItem(householdId: string) {
   });
 }
 
-// ── МІСЦЯ ЗБЕРІГАННЯ ────────────────────────────────────────────────────────
-
-/**
- * Три мутації для локацій написані однаково, і це навмисно.
- *
- * ⚠️ Ключовий момент — інвалідація за ПРЕФІКСОМ: `['locations', householdId]`.
- * Вона скине і дерево, і сторінку кожної окремої локації. Перелічувати
- * конкретні ключі руками означає рано чи пізно забути один — і побачити
- * перейменовану кімнату в дереві, але стару назву в хлібних крихтах.
- *
- * Плюс скидаємо `items`: у картці речі показується назва місця, і після
- * перейменування вона теж має оновитись.
- */
 function useInvalidateLocations(householdId: string) {
   const queryClient = useQueryClient();
 
@@ -413,8 +329,6 @@ export function useDeleteLocation(householdId: string) {
   });
 }
 
-// ── КАТЕГОРІЇ ───────────────────────────────────────────────────────────────
-
 function useInvalidateCategories(householdId: string) {
   const queryClient = useQueryClient();
 
@@ -459,8 +373,6 @@ export function useDeleteCategory(householdId: string) {
     onSuccess: invalidate,
   });
 }
-
-// ── МІСЦЯ ПОКУПКИ ───────────────────────────────────────────────────────────
 
 export interface PurchaseInput {
   shopName?: string;

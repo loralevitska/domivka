@@ -27,19 +27,6 @@ const NAV: NavItem[] = [
   { href: '/shopping-list', labelKey: 'nav.shopping', icon: '🛒' },
 ];
 
-/**
- * ─────────────────────────────────────────────────────────────────────────────
- *  КАРКАС ЗАСТОСУНКУ
- *
- *  Дві навігації навмисно:
- *   • на десктопі — горизонтальна вгорі;
- *   • на телефоні — вкладки ВНИЗУ екрана.
- *
- *  Це не косметика. Нижня навігація на мобільному потрапляє в зону великого
- *  пальця; верхня вимагає перехоплювати телефон. Застосунком має бути зручно
- *  користуватись однією рукою, стоячи біля відчиненого холодильника.
- * ─────────────────────────────────────────────────────────────────────────────
- */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -48,19 +35,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const isPublic = PUBLIC_ROUTES.includes(pathname);
 
-  /**
-   * ⚠️ РЕДІРЕКТ — ЛЕГІТИМНИЙ useEffect.
-   *
-   * Це побічний ефект (навігація), а не обчислення. Робити router.replace()
-   * прямо в тілі компонента не можна: рендер має бути чистою функцією,
-   * а виклик навігації під час рендеру призведе до попередження React
-   * і непередбачуваної поведінки в конкурентному режимі.
-   *
-   * ⚠️ І ЧЕСНО ПРО ОБМЕЖЕННЯ: це захист ІНТЕРФЕЙСУ, а не даних.
-   * Будь-хто може відкрити консоль і викликати fetch напряму. Реальний
-   * захист — на бекенді (JwtAuthGuard + перевірка членства). Фронтова
-   * перевірка існує лише для зручності користувача.
-   */
   useEffect(() => {
     if (!isLoading && !isAuthenticated && !isPublic) {
       router.replace('/login');
@@ -83,7 +57,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      {/* ── Шапка ── */}
       <header className="sticky top-0 z-30 border-b border-forest-700/70 bg-forest-950/85 backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3">
           <Link href="/" className="flex shrink-0 items-center gap-2">
@@ -105,8 +78,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        {/* Навігація для широких екранів. hidden md:flex — мобільний
-            її не бачить, бо там є нижні вкладки. */}
         <nav className="mx-auto hidden w-full max-w-6xl gap-1 px-4 pb-2 md:flex">
           {NAV.map((item) => (
             <TopNavItem key={item.href} item={item} active={isActive(pathname, item.href)} />
@@ -119,11 +90,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-5 md:pb-12">{children}</main>
 
-      {/* ── Нижні вкладки: тільки мобільний ── */}
       <nav
         className="fixed inset-x-0 bottom-0 z-30 border-t border-forest-700/70 bg-forest-950/95 backdrop-blur md:hidden"
-        // pb-[env(safe-area-inset-bottom)] — щоб вкладки не ховались під
-        // «домашньою смужкою» на айфонах без кнопки.
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <div className="mx-auto flex max-w-lg items-stretch justify-around">
@@ -133,8 +101,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               <NavLink
                 key={item.href}
                 href={item.href}
-                // aria-current — те, як скрінрідер повідомляє «ви тут».
-                // Кольору для цього недостатньо.
                 ariaCurrent={active ? 'page' : undefined}
                 className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${
                   active ? 'text-honey-500' : 'text-sage-200'
@@ -150,7 +116,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
-      {/* Плаваюча кнопка «додати» — тільки мобільний */}
       <Link
         href="/items/new"
         aria-label={t('nav.addItem')}
@@ -182,7 +147,6 @@ function TopNavItem({ item, active }: { item: NavItem; active: boolean }) {
   );
 }
 
-/** Головна активна тільки при точному збігу, решта — і для вкладених шляхів. */
 function isActive(pathname: string, href: string): boolean {
   return href === '/' ? pathname === '/' : pathname.startsWith(href);
 }

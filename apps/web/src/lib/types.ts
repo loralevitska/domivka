@@ -1,19 +1,3 @@
-/**
- * Типи відповідей API.
- *
- * ⚠️ Це РУЧНА копія контракту бекенду, і в цьому її слабкість: змінили
- * відповідь на сервері — тут нічого не зламається до рантайму.
- *
- * Як роблять по-дорослому (варто вміти назвати на співбесіді):
- *  • спільний пакет типів у монорепо (packages/shared), який імпортують обидва;
- *  • генерація з OpenAPI/Swagger — Nest уміє віддавати схему;
- *  • tRPC — типи «протікають» із сервера на клієнт автоматично;
- *  • ті самі Zod-схеми на обох боках і z.infer з них.
- *
- * Тут навмисно лишено простий варіант — щоб було видно, ЩО саме приходить,
- * без магії.
- */
-
 export interface UserResponse {
   id: string;
   email: string;
@@ -30,10 +14,10 @@ export interface ItemSummary {
   unit: string;
   minQuantity: number | null;
   isLow: boolean;
-  /** Ключ у сховищі ('photos/abc.webp'). Потрібен формі редагування. */
+  /** Storage key ('photos/abc.webp'), not a URL. */
   photoPath: string | null;
   photoUrl: string | null;
-  /** Мініатюра 400×400 — ~15 КБ замість ~200 КБ. Для списків беремо саме її. */
+  /** 400×400 thumbnail for lists. */
   photoThumbUrl: string | null;
   notes: string | null;
   version: number;

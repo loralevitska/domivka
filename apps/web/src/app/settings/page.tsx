@@ -35,9 +35,7 @@ export default function SettingsPage() {
       });
       setNewHousehold('');
 
-      // Оновлюємо і список домівок, і /auth/me — бо перемикач домівок
-      // у шапці бере дані саме звідти. Забути другу інвалідацію = нова
-      // домівка створилась, але в перемикачі її немає до перезавантаження.
+      // The household switcher reads from /auth/me, so it needs invalidating too.
       await queryClient.invalidateQueries({ queryKey: queryKeys.households });
       await queryClient.invalidateQueries({ queryKey: queryKeys.me });
 
@@ -70,9 +68,7 @@ export default function SettingsPage() {
 
   async function logout(): Promise<void> {
     await api.post('/auth/logout');
-    // Повне очищення кешу при виході — обовʼязково.
-    // Інакше дані попереднього користувача лишаються в памʼяті вкладки
-    // й покажуться наступному, поки не протухнуть.
+    // Otherwise the next user on this tab would see cached data.
     queryClient.clear();
     router.replace('/login');
   }
