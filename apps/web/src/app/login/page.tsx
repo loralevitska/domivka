@@ -26,10 +26,7 @@ export default function LoginPage() {
     try {
       await api.post('/auth/login', { email, password });
 
-      // ⚠️ Після входу ОБОВʼЯЗКОВО скинути кеш.
-      // Інакше в памʼяті лишиться результат попереднього /auth/me (наприклад,
-      // 401 або дані іншого користувача), і застосунок покаже не те.
-      // На спільному компʼютері це виглядало б як витік даних.
+      // Drop cached /auth/me and data from a previous session.
       await queryClient.invalidateQueries();
 
       router.replace('/');
@@ -67,8 +64,6 @@ export default function LoginPage() {
             id="email"
             className="input"
             type="email"
-            // autoComplete — не дрібниця: без нього менеджери паролів
-            // не підставляють дані, і люди починають вигадувати «Qwerty123».
             autoComplete="email"
             inputMode="email"
             value={email}

@@ -5,13 +5,6 @@ import { LOCALES, type Locale } from '@/i18n/dictionaries';
 
 const LABELS: Record<Locale, string> = { uk: 'УКР', en: 'ENG' };
 
-/**
- * Перемикач мови.
- *
- * ⚠️ Це група кнопок, а не декоративні дівки: role="group" + aria-pressed
- * дають скрінрідеру зрозуміти, що це перемикач і яка мова обрана зараз.
- * Візуальний колір цю інформацію не передає.
- */
 export function LanguageSwitch() {
   const { locale, setLocale, t } = useI18n();
 

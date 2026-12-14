@@ -21,25 +21,15 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  /**
-   * Режим реєстрації приходить з сервера.
-   *
-   * ⚠️ Це виключно ЗРУЧНІСТЬ інтерфейсу: показати потрібне поле або чесно
-   * сказати «закрито». Захист — на бекенді (`auth.service.ts →
-   * assertRegistrationAllowed`). Сховати поле на фронті й не перевірити на
-   * сервері — це не безпека, а декорація: форму можна відправити з консолі
-   * за десять секунд.
-   */
   const { data: config } = useQuery({
     queryKey: ['auth-config'],
     queryFn: ({ signal }) =>
       api.get<{ registrationMode: 'open' | 'invite' | 'closed' }>('/auth/config', signal),
-    staleTime: Infinity, // конфіг не змінюється за життя вкладки
+    staleTime: Infinity,
   });
 
   const mode = config?.registrationMode ?? 'invite';
 
-  // Похідне значення — рахуємо в рендері, без стану й без useEffect.
   const passwordTooShort = password.length > 0 && password.length < 8;
 
   async function handleSubmit(event: FormEvent): Promise<void> {
@@ -48,9 +38,6 @@ export default function RegisterPage() {
     setBusy(true);
 
     try {
-      // Реєстрація створює одразу все: користувача, домівку, членство,
-      // кімнати, категорії й список покупок — однією транзакцією на сервері.
-      // Див. apps/api/src/auth/auth.service.ts → register().
       await api.post('/auth/register', {
         name,
         email,
@@ -62,9 +49,6 @@ export default function RegisterPage() {
       router.replace('/');
     } catch (registerError) {
       if (registerError instanceof ApiError) {
-        // 409 прилітає з унікального індексу на email — його кинула БАЗА,
-        // а не перевірка в коді. Саме тому дві одночасні реєстрації на одну
-        // пошту не створять двох користувачів.
         setError(
           registerError.isConflict
             ? 'Такий email уже зареєстровано'
@@ -78,9 +62,6 @@ export default function RegisterPage() {
     }
   }
 
-  // Реєстрація вимкнена — не показуємо форму, яку все одно відхилять.
-  // Порожній стан із поясненням «що робити далі» замість форми, яка мовчки
-  // не працює.
   if (mode === 'closed') {
     return (
       <div className="space-y-6 text-center">
@@ -155,8 +136,6 @@ export default function RegisterPage() {
             onChange={(event) => setPassword(event.target.value)}
             minLength={8}
             required
-            // aria-describedby звʼязує поле з підказкою, і скрінрідер
-            // прочитає її одразу після назви поля, а не окремим блоком.
             aria-describedby="password-hint"
           />
           <p
@@ -192,8 +171,7 @@ export default function RegisterPage() {
               value={inviteCode}
               onChange={(event) => setInviteCode(event.target.value)}
               required
-              // autoComplete="off" — код не має зберігатись у автозаповненні
-              // браузера разом із паролями.
+              // Keep the invite code out of browser autofill.
               autoComplete="off"
               aria-describedby="invite-hint"
             />

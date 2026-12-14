@@ -9,26 +9,6 @@ import { useI18n } from '@/i18n/i18n-context';
 
 type Kind = 'room' | 'furniture' | 'container';
 
-/**
- * ═════════════════════════════════════════════════════════════════════════════
- *  КЕРУВАННЯ МІСЦЕМ: перейменувати, додати всередину, видалити
- *
- *  ── ЧОМУ ЦЕ ТУТ, А НЕ В ДЕРЕВІ НА /rooms ─────────────────────────────────
- *  Дерево — це навігація: подивитись, куди йти. Керування — окремий намір.
- *  Якщо повісити «видалити» на кожен вузол дерева, то на телефоні люди
- *  регулярно вбиватимуть кімнати замість того, щоб у них зайти.
- *  Правило: небезпечні дії живуть на сторінці обʼєкта, а не в списку.
- *
- *  ── ПРО ПІДТВЕРДЖЕННЯ ВИДАЛЕННЯ ──────────────────────────────────────────
- *  Видалення каскадне: разом із «Кухнею» зникнуть «Холодильник» і «Морозилка».
- *  Тому попередження говорить не «ви впевнені?», а що САМЕ станеться.
- *  «Ви впевнені?» — найменш корисний текст в інтерфейсі: він не додає
- *  жодної інформації, і люди тиснуть «так» не читаючи.
- *
- *  Речі при цьому НЕ видаляються — у схемі стоїть onDelete: SetNull.
- *  Втратити місце зберігання не страшно, втратити саму річ — страшно.
- * ═════════════════════════════════════════════════════════════════════════════
- */
 export function LocationManager({
   householdId,
   location,
@@ -36,7 +16,6 @@ export function LocationManager({
 }: {
   householdId: string;
   location: { id: string; name: string; kind: string; icon: string | null };
-  /** Куди повертатись після видалення. */
   parentId: string | null;
 }) {
   const { t } = useI18n();
@@ -53,8 +32,6 @@ export function LocationManager({
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Похідне значення — рахуємо в рендері. Ніякого useState + useEffect
-  // для «чи змінилось» (див. розбір в item-form.tsx).
   const isDirty = name.trim() !== location.name || (icon || null) !== location.icon;
 
   function handleRename(event: FormEvent): void {
@@ -102,8 +79,6 @@ export function LocationManager({
     if (!window.confirm(`${t('rooms.deleteConfirm')}\n\n${t('rooms.deleteWarning')}`)) return;
 
     deleteLocation.mutate(location.id, {
-      // Після видалення сторінки, на якій стоїмо, лишатись тут не можна —
-      // наступний запит поверне 404. Ідемо до батька або в список кімнат.
       onSuccess: () => router.replace(parentId ? `/rooms/${parentId}` : '/rooms'),
       onError: () => setError('Не вдалося видалити'),
     });
@@ -111,10 +86,6 @@ export function LocationManager({
 
   return (
     <details className="card p-4">
-      {/* <details>/<summary> — нативний розкривач: працює з клавіатури,
-          читається скрінрідером і не потребує жодного JS. Керування
-          згорнуте за замовчуванням, щоб не заважати головному сценарію
-          «зайшла подивитись, що лежить». */}
       <summary className="cursor-pointer select-none font-medium">
         ⚙️ {t('rooms.manage')}
       </summary>
@@ -131,7 +102,6 @@ export function LocationManager({
           </p>
         ) : null}
 
-        {/* ── Перейменування ── */}
         <form onSubmit={handleRename} className="space-y-2">
           <label className="label" htmlFor="loc-name">
             {t('rooms.rename')}
@@ -149,7 +119,7 @@ export function LocationManager({
               className="input w-20 text-center"
               value={icon}
               onChange={(event) => setIcon(event.target.value)}
-              // maxLength={2}, бо емодзі — це часто дві code units.
+              // An emoji is often two UTF-16 code units.
               maxLength={2}
               aria-label={t('categories.icon')}
               placeholder="📦"
@@ -158,15 +128,12 @@ export function LocationManager({
           <button
             type="submit"
             className="btn-primary w-full sm:w-auto"
-            // Кнопка неактивна, поки нічого не змінилось — щоб не робити
-            // запит, який нічого не робить.
             disabled={!isDirty || !name.trim() || updateLocation.isPending}
           >
             {updateLocation.isPending ? t('common.saving') : t('common.save')}
           </button>
         </form>
 
-        {/* ── Додати всередину ── */}
         <form onSubmit={handleAddChild} className="space-y-2 border-t border-forest-700/70 pt-4">
           <label className="label" htmlFor="child-name">
             {t('rooms.addChild')}
@@ -200,7 +167,6 @@ export function LocationManager({
           </button>
         </form>
 
-        {/* ── Небезпечна зона ── */}
         <div className="border-t border-forest-700/70 pt-4">
           <p className="text-sm font-medium text-sage-200">{t('common.danger')}</p>
           <p className="mt-1 text-xs text-sage-200">{t('rooms.deleteWarning')}</p>

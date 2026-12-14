@@ -7,15 +7,7 @@ import { ApiError } from '@/lib/api-client';
 import { useCreateCategory, useDeleteCategory, useUpdateCategory } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
 
-/**
- * Перейменування, зміна значка й видалення категорії.
- *
- * ⚠️ Видалення категорії НЕ видаляє речі: у схемі стоїть `onDelete: SetNull`
- * (див. prisma/schema.prisma → Item.category). Речі просто лишаються без
- * категорії. Це свідомий вибір на користь збереження даних — і саме те,
- * що написано в попередженні. Користувач має розуміти наслідок ДО дії,
- * а не дізнатись про нього після.
- */
+// Deleting a category keeps its items (onDelete: SetNull).
 export function CategoryManager({
   householdId,
   category,
@@ -130,15 +122,6 @@ export function CategoryManager({
   );
 }
 
-/**
- * Форма створення категорії — окремий експорт, бо живе на іншій сторінці.
- *
- * ⚠️ slug на бекенді генерується автоматично з назви (транслітерація
- * кирилиці → латиниця, див. categories.service.ts → slugify). Питати його
- * в користувача не треба: це технічна деталь, яка нікому, крім URL, не
- * потрібна. Хороший інтерфейс не просить людину заповнювати те, що система
- * може вивести сама.
- */
 export function CategoryCreateForm({ householdId }: { householdId: string }) {
   const { t } = useI18n();
   const createCategory = useCreateCategory(householdId);

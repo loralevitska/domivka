@@ -10,24 +10,6 @@ import { useI18n } from '@/i18n/i18n-context';
 import { useHousehold } from '@/lib/household-context';
 import { useSearch } from '@/lib/queries';
 
-/**
- * ═════════════════════════════════════════════════════════════════════════════
- *  ПОШУК — ГОЛОВНИЙ ЕКРАН ЗАСТОСУНКУ
- *
- *  Саме той сценарій, заради якого все будувалось:
- *      ввела «скотч» → «Кухня / Тумбочка права нижня / Біла коробка».
- *
- *  ── ПРО useSearchParams І Suspense ────────────────────────────────────────
- *  useSearchParams у Next 15 вимагає, щоб компонент був загорнутий у
- *  <Suspense>. Це не примха: параметри запиту відомі лише в браузері, тому
- *  Next має вміти віддати статичну оболонку сторінки, а вміст «допливе»
- *  потім. Без Suspense збірка впаде з CSR-bailout помилкою — і це саме той
- *  випадок, коли повідомлення фреймворка треба читати, а не гуглити обхід.
- *
- *  Заодно це жива ілюстрація streaming + Suspense: каркас показуємо одразу,
- *  повільну частину підвантажуємо.
- * ═════════════════════════════════════════════════════════════════════════════
- */
 export default function SearchPage() {
   return (
     <Suspense fallback={<LoadingState />}>
@@ -43,18 +25,7 @@ function SearchPageContent() {
 
   const [query, setQuery] = useState(searchParams.get('q') ?? '');
 
-  /**
-   * ⚠️ useCallback ТУТ ПОТРІБЕН ОБʼЄКТИВНО, а не «про всяк випадок».
-   *
-   * Функція йде пропом у <SearchBox>, а там вона стоїть у масиві залежностей
-   * useEffect з debounce. Якби ми передавали новий літерал функції на кожен
-   * рендер, ефект перезапускався б щоразу, таймер скидався б — і запит
-   * не полетів би НІКОЛИ.
-   *
-   * Це і є правило: мемоізуй те, що потрапляє в залежності хуків або
-   * в React.memo-компоненти. Решту — не чіпай, поки профайлер не покаже
-   * проблему.
-   */
+  // SearchBox uses this in its debounce effect dependencies, so it must stay stable.
   const handleChange = useCallback((value: string) => setQuery(value), []);
 
   const { data, isFetching, isError, refetch } = useSearch(householdId, query);
@@ -73,9 +44,7 @@ function SearchPageContent() {
 
       {isError ? <ErrorState onRetry={() => void refetch()} /> : null}
 
-      {/* isFetching, а не isLoading: isLoading — тільки перше завантаження.
-          Ми ж хочемо показувати індикатор і при уточненні запиту,
-          коли старі результати вже на екрані (placeholderData). */}
+      {/* isFetching, not isLoading, so refinements show progress over the previous results. */}
       {isFetching ? (
         <p className="px-1 text-sm text-sage-200" role="status">
           {t('common.loading')}
@@ -120,9 +89,6 @@ function SearchPageContent() {
                         {result.quantity} {result.unit}
                       </p>
 
-                      {/* ⬇️ ЦЕ ТОЙ САМИЙ РЯДОК, ЗАРАДИ ЯКОГО ВЕСЬ ПРОЄКТ.
-                          Повний шлях збирається рекурсивним CTE на бекенді:
-                          apps/api/src/search/search.service.ts → buildPaths() */}
                       <p className="mt-2 rounded-xl bg-forest-900/70 px-3 py-2 text-sm">
                         <span className="text-sage-200">{t('search.whereIs')}: </span>
                         {result.location ? (

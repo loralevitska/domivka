@@ -32,19 +32,7 @@ export default function ItemPage() {
     return (
       <div className="mx-auto max-w-2xl space-y-6">
         <h1 className="text-2xl font-semibold tracking-tight">{t('item.edit')}</h1>
-        {/*
-          ⚠️ key={item.version} — маленький, але дуже показовий прийом.
-
-          Змінився key → React РОЗМОНТУЄ старий компонент і змонтує новий,
-          з чистим станом. Тобто після успішного збереження (version зросла)
-          форма гарантовано перечитає свіжі значення з пропів.
-
-          Альтернатива через useEffect («якщо item змінився — оновити всі
-          поля стану») — це рівно той «нелегітимний useEffect», про який
-          написано в item-form.tsx. Скидання стану через key — офіційно
-          рекомендований React спосіб, і на співбесіді це сильна відповідь
-          на питання «як скинути стан компонента при зміні пропа».
-        */}
+        {/* A new version remounts the form so its state resets to the saved item. */}
         <ItemForm key={item.version} householdId={householdId} item={item} />
       </div>
     );
@@ -82,7 +70,6 @@ export default function ItemPage() {
         </div>
       </header>
 
-      {/* ── Де лежить ── */}
       <section className="card p-4">
         <h2 className="text-sm font-medium text-sage-200">{t('search.whereIs')}</h2>
 
@@ -106,7 +93,6 @@ export default function ItemPage() {
         ) : null}
       </section>
 
-      {/* ── Де купити: кілька місць, кожне з ціною, посиланням і описом ── */}
       <PurchaseEditor
         householdId={householdId}
         itemId={item.id}
@@ -115,7 +101,6 @@ export default function ItemPage() {
         locale={locale}
       />
 
-      {/* ── Дії ── */}
       <div className="flex flex-wrap gap-3">
         <button
           type="button"
@@ -134,9 +119,6 @@ export default function ItemPage() {
           type="button"
           className="btn-quiet ml-auto text-honey-400"
           onClick={() => {
-            // window.confirm — свідоме спрощення. У продукті тут була б
-            // власна модалка: нативний confirm не стилізується, блокує
-            // потік і погано працює на мобільних.
             if (!window.confirm(t('item.deleteConfirm'))) return;
             deleteItem.mutate(item.id, { onSuccess: () => router.push('/') });
           }}

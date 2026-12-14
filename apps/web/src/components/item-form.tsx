@@ -10,32 +10,9 @@ import type { ItemDetail, LocationNode } from '@/lib/types';
 
 interface Props {
   householdId: string;
-  /** Є → режим редагування, немає → створення. */
   item?: ItemDetail;
 }
 
-/**
- * ═════════════════════════════════════════════════════════════════════════════
- *  ФОРМА РЕЧІ
- *
- *  ── CONTROLLED vs UNCONTROLLED ────────────────────────────────────────────
- *  Тут controlled: значення живе в React-стані, зміна йде через onChange.
- *  Плюси: можна валідувати на льоту, вмикати/вимикати кнопку, форматувати ввід.
- *  Мінус: рендер на кожну натиснуту літеру (для форми на 8 полів — дрібниця).
- *
- *  Uncontrolled (defaultValue + ref або FormData) виграє, коли полів багато
- *  і проміжні значення нікому не потрібні. Правильна відповідь на співбесіді
- *  не «controlled кращий», а «залежить від того, чи потрібно реагувати на
- *  кожне натискання».
- *
- *  ── ЩО ТУТ ВАЖЛИВІШЕ ЗА ВСЕ: ОПТИМІСТИЧНИЙ ЛОК ───────────────────────────
- *  При редагуванні ми відправляємо `version` — версію, яку бачили, коли
- *  відкрили форму. Якщо за цей час хтось зберіг зміни, сервер поверне 409,
- *  і ми чесно скажемо «дані змінились», замість того щоб мовчки затерти
- *  чужу роботу. Це той самий lost update, тільки на рівні всієї форми.
- *  Реалізація сервера: apps/api/src/items/items.service.ts → update().
- * ═════════════════════════════════════════════════════════════════════════════
- */
 export function ItemForm({ householdId, item }: Props) {
   const { t } = useI18n();
   const router = useRouter();
@@ -54,72 +31,25 @@ export function ItemForm({ householdId, item }: Props) {
   const [locationId, setLocationId] = useState(item?.location?.id ?? '');
   const [notes, setNotes] = useState(item?.notes ?? '');
 
-  // Беремо готовий ключ із API, а не парсимо його з URL.
-  // Раніше тут було item.photoUrl.replace('/uploads/', '') — і це зламалось би
-  // тієї ж миті, коли фото переїхали в R2 і URL став абсолютним.
-  // Правило: якщо значення потрібне клієнту — хай сервер віддає його явно,
-  // а не зашиває всередину іншого рядка.
   const [photoPath, setPhotoPath] = useState<string | null>(item?.photoPath ?? null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(item?.photoUrl ?? null);
 
-  /**
-   * МІСЦЯ ПОКУПКИ — динамічний список, а не три окремі поля.
-   *
-   * Одну річ купують у різних місцях: у першому розкупили, у другому
-   * дорожче, у третьому доставка тиждень. Тому це масив, і його можна
-   * розширювати кнопкою «+».
-   *
-   * ⚠️ У кожного рядка є власний `key` — випадковий, згенерований при
-   * створенні, а НЕ індекс масиву. Причина та сама, що й у списках даних:
-   * коли рядок видаляють із середини, індекси зсуваються, і React
-   * перевикористовує не той інпут — текст «переїжджає» в сусідній рядок.
-   * Тут це видно одразу, бо в кожному рядку живий стан форми.
-   */
   const [places, setPlaces] = useState<PlaceDraft[]>([]);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  /*
-   * ⚠️ ПОХІДНЕ ЗНАЧЕННЯ РАХУЄТЬСЯ ПІД ЧАС РЕНДЕРУ, А НЕ В useEffect.
-   *
-   * Так робити НЕ треба:
-   *     const [isValid, setIsValid] = useState(false);
-   *     useEffect(() => { setIsValid(name.trim().length > 0); }, [name]);
-   *
-   * Це зайвий стан + зайвий рендер + гарантований момент, коли isValid
-   * ще не встиг оновитись. Правило: якщо значення однозначно виводиться
-   * з інших — це НЕ стан. Рахуй прямо тут.
-   *
-   * 💡 «useEffect для синхронізації стану зі станом» — найчастіша помилка,
-   * яку шукають на співбесідах у React-розробників.
-   */
   const isValid = name.trim().length > 0 && Number(quantity) >= 0;
 
-  /**
-   * Оновлення одного рядка списку.
-   *
-   * ⚠️ Функціональний оновлювач `previous => …`, а не `setPlaces([...places])`.
-   * Причина та сама, що й у quantity-stepper.tsx: `places` у замиканні —
-   * це знімок на момент рендеру. Два швидкі оновлення підряд (наприклад,
-   * автозаповнення браузера) затерли б одне одного.
-   *
-   * І `map` замість мутації елемента: React порівнює посилання, тому
-   * `places[i].shopName = x` не викличе рендер узагалі.
-   */
   function updatePlace(key: string, patch: Partial<Omit<PlaceDraft, 'key'>>): void {
     setPlaces((previous) => previous.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   }
 
-  // Плаский список локацій для <select>. Теж похідне значення — рахуємо тут.
   const flatLocations = flatten(tree ?? []);
 
   async function handlePhoto(file: File): Promise<void> {
     setError(null);
 
-    // Перевірка на клієнті — це ЗРУЧНІСТЬ (миттєвий відгук, не чекаємо мережі).
-    // Захист — на сервері: uploads.controller.ts. Клієнтську перевірку
-    // обходить будь-хто через консоль, тому вона ніколи не буває єдиною.
     if (!file.type.startsWith('image/')) {
       setError('Оберіть, будь ласка, зображення');
       return;
@@ -129,7 +59,6 @@ export function ItemForm({ householdId, item }: Props) {
       return;
     }
 
-    // Локальний прев'ю ще ДО завантаження: людина одразу бачить, що обрала.
     setPhotoPreview(URL.createObjectURL(file));
 
     try {
@@ -143,7 +72,6 @@ export function ItemForm({ householdId, item }: Props) {
   }
 
   async function handleSubmit(event: FormEvent): Promise<void> {
-    // Без preventDefault браузер перезавантажить сторінку — і весь стан зникне.
     event.preventDefault();
     setError(null);
     setSaving(true);
@@ -164,19 +92,14 @@ export function ItemForm({ householdId, item }: Props) {
       if (item) {
         await api.patch(`/households/${householdId}/items/${item.id}`, {
           ...payload,
-          // ← ось воно, ядро оптимістичного локу
           version: item.version,
         });
         router.push(`/items/${item.id}`);
       } else {
-        // Порожні рядки просто відкидаємо: людина могла натиснути «+»
-        // і передумати. Змушувати її видаляти зайвий блок — зайвий крок.
         const purchases = places
           .filter((place) => place.shopName.trim() || place.url.trim() || place.price)
           .map((place) => ({
             shopName: place.shopName.trim() || undefined,
-            // Дописуємо https:// самі — Zod на бекенді вимагає повний URL,
-            // а друкувати протокол руками ніхто не буде.
             url: place.url.trim() ? normalizeUrl(place.url.trim()) : undefined,
             price: place.price === '' ? undefined : Number(place.price),
             currency: 'UAH',
@@ -185,7 +108,6 @@ export function ItemForm({ householdId, item }: Props) {
             note: place.note.trim() || undefined,
           }));
 
-        // Річ і її перша покупка створюються ОДНІЄЮ транзакцією на сервері.
         const created = await api.post<ItemDetail>(`/households/${householdId}/items`, {
           ...payload,
           purchases,
@@ -193,13 +115,9 @@ export function ItemForm({ householdId, item }: Props) {
         router.push(`/items/${created.id}`);
       }
 
-      // ⚠️ refresh потрібен, щоб серверні дані в кешах Next оновились.
-      // Без нього список речей може ще деякий час показувати старі дані.
       router.refresh();
     } catch (submitError) {
       if (submitError instanceof ApiError) {
-        // Кожен код помилки — свій текст. «Щось пішло не так» не допомагає
-        // нікому, а 409 при збереженні означає цілком конкретну річ.
         setError(
           submitError.isConflict
             ? submitError.message
@@ -209,8 +127,6 @@ export function ItemForm({ householdId, item }: Props) {
         setError('Не вдалося зберегти');
       }
     } finally {
-      // finally — щоб кнопка розблокувалась і при помилці теж.
-      // Забути це = «кнопка назавжди сіра», класика.
       setSaving(false);
     }
   }
@@ -227,9 +143,6 @@ export function ItemForm({ householdId, item }: Props) {
         <label className="label" htmlFor="item-name">
           Назва *
         </label>
-        {/* htmlFor + id — це не формальність: без звʼязку кліком по підпису
-            не сфокусуєшся на полі, а скрінрідер прочитає «текстове поле»
-            без жодної назви. */}
         <input
           id="item-name"
           className="input"
@@ -250,9 +163,7 @@ export function ItemForm({ householdId, item }: Props) {
           <input
             id="item-quantity"
             className="input"
-            // inputMode="decimal" — на телефоні відкриється цифрова клавіатура.
-            // type="number" тут гірший: він дає стрілочки, ламає кому/крапку
-            // в різних локалях і скроляє значення колесом миші.
+            // Not type="number": it mishandles decimal separators across locales.
             inputMode="decimal"
             value={quantity}
             onChange={(event) => setQuantity(event.target.value.replace(',', '.'))}
@@ -306,8 +217,6 @@ export function ItemForm({ householdId, item }: Props) {
             <option value="">—</option>
             {flatLocations.map((location) => (
               <option key={location.id} value={location.id}>
-                {/* Відступ нерозривними пробілами показує вкладеність:
-                    «Кухня / Тумбочка / Біла коробка». Дешево й зрозуміло. */}
                 {' '.repeat(location.depth * 3)}
                 {location.icon ?? '·'} {location.name}
               </option>
@@ -350,8 +259,6 @@ export function ItemForm({ householdId, item }: Props) {
           <input
             id="item-photo"
             type="file"
-            // capture="environment" на телефоні одразу пропонує зняти
-            // основною камерою — швидше, ніж шукати фото в галереї.
             accept="image/*"
             capture="environment"
             onChange={(event) => {
@@ -379,8 +286,6 @@ export function ItemForm({ householdId, item }: Props) {
 
       {!item ? (
         <fieldset className="card space-y-4 p-4">
-          {/* fieldset + legend — правильний спосіб згрупувати повʼязані поля.
-              Скрінрідер прочитає legend перед кожним полем групи. */}
           <legend className="px-1 text-sm font-medium text-sage-200">
             {t('item.places')} ({t('common.optional')})
           </legend>
@@ -473,9 +378,7 @@ export function ItemForm({ householdId, item }: Props) {
         </fieldset>
       ) : (
         <p className="rounded-xl border border-forest-700 bg-forest-900/50 px-4 py-3 text-sm text-sage-200">
-          {/* Під час редагування місця покупки керуються окремо — на картці
-              речі. Так додавання магазину не конфліктує з перевіркою версії
-              (оптимістичний лок) і не вимагає зберігати всю форму. */}
+          {/* Purchases are edited on the item page so they don't clash with the version check. */}
           {t('item.places')} — на сторінці речі, під описом
         </p>
       )}
@@ -493,7 +396,6 @@ export function ItemForm({ householdId, item }: Props) {
 }
 
 interface PlaceDraft {
-  /** Стабільний ключ рядка. Саме ключ, а не індекс — див. коментар до places. */
   key: string;
   shopName: string;
   url: string;
@@ -514,12 +416,10 @@ function emptyPlace(): PlaceDraft {
   };
 }
 
-/** 'rozetka.com.ua/x' → 'https://rozetka.com.ua/x' */
 function normalizeUrl(value: string): string {
   return /^https?:\/\//i.test(value) ? value : `https://${value}`;
 }
 
-/** Дерево → плаский список із глибиною, для <select>. */
 function flatten(
   nodes: LocationNode[],
   depth = 0,
