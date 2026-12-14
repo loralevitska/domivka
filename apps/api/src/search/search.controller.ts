@@ -7,8 +7,6 @@ import { zodBody } from '../common/pipes/zod-validation.pipe';
 import type { AuthUser } from '../common/types';
 
 const searchQuerySchema = z.object({
-  // .max(100) не для краси: без ліміту довжини хтось надішле рядок на 10 МБ,
-  // і ILIKE '%…%' по ньому покладе базу. Обмежуй усе, що приходить ззовні.
   q: z.string().trim().max(100).default(''),
   limit: z.coerce.number().int().min(1).max(50).default(30),
 });

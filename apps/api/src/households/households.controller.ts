@@ -27,12 +27,6 @@ export class HouseholdsController {
     return this.households.create(user.id, dto);
   }
 
-  /**
-   * ParseUUIDPipe — маленька, але корисна деталь.
-   * Без нього рядок 'абракадабра' поїде в Postgres як uuid і база кине
-   * помилку типу → 500. З ним клієнт одразу отримає 400.
-   * Правило: невалідний ввід має відсіюватись якнайраніше і з чесним кодом.
-   */
   @Get(':id')
   findOne(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.households.findOne(user.id, id);

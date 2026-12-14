@@ -1,59 +1,27 @@
-# ═════════════════════════════════════════════════════════════════════════════
-#  Образ бекенду «Домівки»
-#
-#  Збирається з КОРЕНЯ репозиторію (context = .), бо це npm-workspaces монорепо
-#  і package-lock.json лежить у корені:
-#      docker build -f Dockerfile.api -t domivka-api .
-#
-#  ── ЧОМУ БАГАТОСТАДІЙНА ЗБІРКА ──────────────────────────────────────────────
-#  У фінальний образ не має потрапити нічого, що потрібне тільки для збірки:
-#  TypeScript, @nestjs/cli, вихідники, кеші npm. Це і менший образ (швидший
-#  деплой), і менша поверхня атаки: чого немає в образі, те не експлуатують.
-#
-#  ── ЧОМУ slim, А НЕ alpine ──────────────────────────────────────────────────
-#  Alpine на musl libc. Prisma і sharp мають під нього бінарники, але
-#  налаштовувати їх — окремий вечір. Debian slim більший на ~40 МБ і просто
-#  працює. Свідомий обмін розміру на години часу.
-# ═════════════════════════════════════════════════════════════════════════════
+# Build from the repo root: docker build -f Dockerfile.api -t domivka-api .
 
-# ── СТАДІЯ 1: збірка ─────────────────────────────────────────────────────────
 FROM node:22-slim AS builder
 
-# openssl потрібен Prisma для TLS-зʼєднання з базою (Neon вимагає SSL).
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# ⚠️ СПОЧАТКУ ТІЛЬКИ МАНІФЕСТИ, ПОТІМ КОД — і це не косметика.
-# Docker кешує кожен шар. Якщо копіювати весь проєкт одразу, то будь-яка
-# зміна в одному .ts-файлі інвалідує шар з npm ci, і встановлення залежностей
-# (хвилини!) повторюється щодеплою. А так package.json міняється рідко —
-# і шар із залежностями береться з кешу.
 COPY package.json package-lock.json ./
 COPY apps/api/package.json ./apps/api/
 COPY apps/web/package.json ./apps/web/
 
-# npm ci, а не npm install:
-#  • ставить РІВНО те, що в package-lock.json (відтворювані збірки);
-#  • не оновлює lock-файл нишком;
-#  • швидший, бо не рахує дерево залежностей заново.
-# --ignore-scripts не ставимо: Prisma і sharp мають потрібні postinstall.
 RUN npm ci --workspace @domivka/api --include-workspace-root
 
 COPY apps/api ./apps/api
 
 WORKDIR /app/apps/api
 
-# Клієнт Prisma генерується з схеми — це не бібліотека з npm, а код,
-# створений під ТВОЇ таблиці. Без цього кроку не буде ні типів, ні рантайму.
 RUN npx prisma generate
 RUN npm run build
 
-# Прибираємо devDependencies з node_modules — у рантаймі вони не потрібні.
 RUN npm prune --omit=dev
 
-# ── СТАДІЯ 2: рантайм ────────────────────────────────────────────────────────
 FROM node:22-slim AS runner
 
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
@@ -64,11 +32,6 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4000
 
-# ⚠️ НЕ ПРАЦЮВАТИ ВІД root.
-# Образ node вже містить користувача `node` з uid 1000. Якщо процес усередині
-# контейнера має root, то будь-яке віддалене виконання коду одразу дає повні
-# права в контейнері — і це помітно спрощує втечу з нього.
-# Один рядок, який закриває цілий клас проблем.
 USER node
 
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
@@ -82,17 +45,7 @@ WORKDIR /app/apps/api
 
 EXPOSE 4000
 
-# HEALTHCHECK — те саме readiness, тільки на рівні докера.
-# Оркестратор бачить, що контейнер живий, але ще не готовий приймати трафік.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4000)+'/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-# ⚠️ КЛЮЧОВЕ: `migrate deploy`, А НЕ `migrate dev`.
-#   migrate dev  — для розробки: порівнює схему з базою, ГЕНЕРУЄ нові міграції,
-#                  може запропонувати скинути базу. У проді це катастрофа.
-#   migrate deploy — тільки застосовує вже наявні файли міграцій, по порядку,
-#                  нічого не вигадує. Це і є продакшн-команда.
-#
-# prisma db execute з extras.sql — ідемпотентний, тому безпечно ганяти при
-# кожному старті: часткові індекси й CHECK створюються лише якщо їх немає.
 CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma db execute --file ./prisma/sql/extras.sql --schema ./prisma/schema.prisma && node dist/main.js"]

@@ -18,7 +18,6 @@ export class ShoppingListService {
     private readonly idempotency: IdempotencyService,
   ) {}
 
-  /** Активний список домівки. Створюється автоматично, якщо його немає. */
   async active(userId: string, householdId: string) {
     await this.access.requireAccess(userId, householdId);
 
@@ -33,8 +32,6 @@ export class ShoppingListService {
 
     const items = await this.prisma.shoppingListItem.findMany({
       where: { listId: list.id },
-      // Спочатку невиконані, потім за часом додавання.
-      // Дрібниця, але саме такі дрібниці роблять список зручним у магазині.
       orderBy: [{ isDone: 'asc' }, { createdAt: 'asc' }],
       include: {
         item: {
@@ -63,22 +60,6 @@ export class ShoppingListService {
     };
   }
 
-  /**
-   * ═══════════════════════════════════════════════════════════════════════════
-   *  ДОДАВАННЯ В СПИСОК — ТУТ ДВА РІВНІ ЗАХИСТУ ВІД ДУБЛІВ ОДНОЧАСНО
-   *
-   *  1. Idempotency-Key (заголовок) — захищає від ПОВТОРУ ТОГО САМОГО ЗАПИТУ:
-   *     подвійний клік, ретрай після таймауту, повтор із черги.
-   *
-   *  2. @@unique([listId, itemId]) у БД — захищає від ДУБЛЯ СУТНОСТІ:
-   *     ту саму річ не можна додати в список двічі, навіть різними запитами
-   *     з різних пристроїв в одну мілісекунду.
-   *
-   *  Це РІЗНІ гарантії, і вони не замінюють одна одну. Класична помилка —
-   *  думати, що ідемпотентність робить унікальний індекс непотрібним.
-   *  Ключ захищає від повтору запиту, індекс — від конфлікту стану.
-   * ═══════════════════════════════════════════════════════════════════════════
-   */
   async addItem(
     userId: string,
     householdId: string,
@@ -104,11 +85,6 @@ export class ShoppingListService {
             throw new NotFoundException({ error: 'NOT_FOUND', message: 'Річ не знайдено' });
           }
 
-          // upsert замість «перевір і встав».
-          // ⚠️ Тонкість: upsert у Prisma теж може впасти з 23505 під високою
-          // конкурентністю, бо всередині це SELECT + INSERT/UPDATE.
-          // Для домашнього застосунку це прийнятно; там, де це критично,
-          // роблять INSERT ... ON CONFLICT DO UPDATE напряму.
           const entry = await this.prisma.shoppingListItem.upsert({
             where: { listId_itemId: { listId: list.id, itemId: dto.itemId } },
             create: {
@@ -117,8 +93,6 @@ export class ShoppingListService {
               quantity: new Prisma.Decimal(dto.quantity),
               unit: dto.unit,
             },
-            // Додали те, що вже є → не дублюємо рядок, а знімаємо позначку
-            // «куплено». Це саме та поведінка, якої очікує людина.
             update: { isDone: false, doneAt: null },
           });
 
@@ -148,10 +122,6 @@ export class ShoppingListService {
     await this.access.requireAccess(userId, householdId);
 
     const result = await this.prisma.shoppingListItem.updateMany({
-      // Перевірка належності до домівки — через звʼязок list.householdId.
-      // Prisma дозволяє фільтрувати по вкладених відношеннях, і це
-      // перетворюється на JOIN. Без цієї умови будь-хто, знаючи id позиції,
-      // редагував би чужий список.
       where: { id: entryId, list: { householdId } },
       data: {
         ...(dto.quantity !== undefined ? { quantity: new Prisma.Decimal(dto.quantity) } : {}),
@@ -167,23 +137,6 @@ export class ShoppingListService {
     return { ok: true };
   }
 
-  /**
-   * ═══════════════════════════════════════════════════════════════════════════
-   *  «КУПИЛА» — ТРАНЗАКЦІЯ З ТРЬОХ ДІЙ
-   *
-   *  1. позначити позицію виконаною;
-   *  2. збільшити залишок речі вдома;
-   *  3. записати покупку (магазин, ціна) в історію.
-   *
-   *  Усе або нічого. Інакше можна отримати «позначено куплено», але залишок
-   *  не змінився — і людина знову піде купувати те, що вже стоїть у шафі.
-   *
-   *  ⚠️ ЗВЕРНИ УВАГУ на крок 2: усередині транзакції ми знову використовуємо
-   *  АТОМАРНИЙ інкремент (`increment`), а не «прочитали → додали → записали».
-   *  Транзакція не рятує від lost update на READ COMMITTED — про це
-   *  великий коментар в items.service.ts → adjustQuantity().
-   * ═══════════════════════════════════════════════════════════════════════════
-   */
   async markPurchased(
     userId: string,
     householdId: string,
@@ -212,8 +165,6 @@ export class ShoppingListService {
       if (entry.itemId) {
         await tx.item.update({
           where: { id: entry.itemId },
-          // increment → SQL `SET quantity = quantity + $1`.
-          // Рахує база, а не код. Ніякого вікна між читанням і записом.
           data: { quantity: { increment: new Prisma.Decimal(boughtQuantity) } },
         });
 

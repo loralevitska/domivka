@@ -17,22 +17,6 @@ import { SearchModule } from './search/search.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { HealthModule } from './health/health.module';
 
-/**
- * Кореневий модуль. Тут тільки склад — жодної логіки.
- *
- * Два глобальні гарди навмисно оголошені саме тут, а не розвішані по
- * контролерах:
- *
- *  1. ThrottlerGuard — rate limiting. Ліміт за замовчуванням застосовується
- *     до ВСЬОГО, і окремі ендпойнти лише посилюють його (@Throttle на логіні).
- *     Принцип «безпечно за замовчуванням»: забути повісити захист неможливо,
- *     бо його треба знімати явно.
- *
- *  2. JwtAuthGuard — автентифікація. Так само: закрито все, а публічні
- *     ендпойнти позначаються декоратором @Public(). Якщо зробити навпаки
- *     (закривати вручну), рано чи пізно хтось додасть ендпойнт і забуде гард —
- *     і це буде витік даних, а не незручність.
- */
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -40,13 +24,9 @@ import { HealthModule } from './health/health.module';
       envFilePath: ['.env'],
     }),
 
-    // Rate limiting. Ключ — IP (за замовчуванням).
-    // ⚠️ На проді за реверс-проксі треба довіряти X-Forwarded-For, інакше всі
-    // запити прийдуть з одного IP балансувальника і ліміт зачепить усіх разом.
-    // А ще краще — ключувати за userId, бо IP спільний для цілого офісу чи NAT.
     ThrottlerModule.forRoot([
-      { name: 'short', ttl: 1000, limit: 20 },   // сплеск: 20 запитів за секунду
-      { name: 'long', ttl: 60_000, limit: 300 }, // стеля: 300 за хвилину
+      { name: 'short', ttl: 1000, limit: 20 },
+      { name: 'long', ttl: 60_000, limit: 300 },
     ]),
 
     PrismaModule,

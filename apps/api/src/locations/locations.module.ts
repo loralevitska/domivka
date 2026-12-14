@@ -6,7 +6,6 @@ import { LocationsService } from './locations.service';
 @Module({
   controllers: [LocationsController],
   providers: [LocationsService],
-  // Експортуємо, бо getPath()/subtreeIds() потрібні модулям items і search.
   exports: [LocationsService],
 })
 export class LocationsModule {}

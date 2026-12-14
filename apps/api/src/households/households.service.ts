@@ -12,19 +12,6 @@ export class HouseholdsService {
     private readonly access: HouseholdAccessService,
   ) {}
 
-  /**
-   * Список домівок користувача з лічильниками.
-   *
-   * ⚠️ ТУТ ЛЕГКО ЗРОБИТИ N+1. Наївний варіант:
-   *     for (const h of households) {
-   *       h.itemsCount = await prisma.item.count({ where: { householdId: h.id } });
-   *     }
-   *   → 1 + N запитів.
-   *
-   * Правильно — `_count`: Prisma збирає це в один запит з підрахунком
-   * на боці бази. Перевір: PRISMA_LOG_QUERIES=true і подивись, скільки
-   * рядків зʼявиться в консолі.
-   */
   async list(userId: string) {
     const memberships = await this.prisma.membership.findMany({
       where: { userId },
@@ -57,11 +44,6 @@ export class HouseholdsService {
     }));
   }
 
-  /**
-   * Створення домівки — ще одна транзакція «все або нічого».
-   * Домівка без членства = домівка, до якої ніхто не має доступу,
-   * тобто мертві дані назавжди.
-   */
   async create(userId: string, dto: CreateHouseholdDto) {
     return this.prisma.$transaction(async (tx) => {
       const household = await tx.household.create({
@@ -103,8 +85,6 @@ export class HouseholdsService {
   }
 
   async findOne(userId: string, householdId: string) {
-    // Перший рядок кожного методу, який працює з чужими даними.
-    // Не забути його неможливо: без нього нижче просто нічого не працює.
     const role = await this.access.requireAccess(userId, householdId);
 
     const household = await this.prisma.household.findUniqueOrThrow({
@@ -140,24 +120,10 @@ export class HouseholdsService {
   async remove(userId: string, householdId: string) {
     await this.access.requireOwner(userId, householdId);
 
-    // Каскадне видалення описане в schema.prisma (onDelete: Cascade).
-    // Видалиться все: локації, категорії, речі, списки. Це небезпечна
-    // операція, тому фронт питає підтвердження назвою домівки.
-    //
-    // У справжньому продукті тут було б мʼяке видалення + вікно на відкат,
-    // бо «випадково видалив усе» — найдорожчий тип звернення в підтримку.
     await this.prisma.household.delete({ where: { id: householdId } });
     return { ok: true };
   }
 
-  /**
-   * Додати учасника (щоб хлопець чи тато бачили ту саму квартиру).
-   *
-   * Спрощення: додаємо одразу за email, без листа-запрошення.
-   * У продукті так робити НЕ можна — це дозволяє додавати людину в чужу
-   * домівку без її згоди. Правильно: створити запрошення з токеном,
-   * надіслати лист, а членство створити після переходу за посиланням.
-   */
   async addMember(userId: string, householdId: string, dto: AddMemberDto) {
     await this.access.requireOwner(userId, householdId);
 
@@ -169,9 +135,6 @@ export class HouseholdsService {
       });
     }
 
-    // Не перевіряємо «а чи вже є членство» окремим запитом — покладаємось на
-    // унікальний індекс @@unique([userId, householdId]) і ловимо 409.
-    // Той самий принцип, що й з email при реєстрації.
     await this.prisma.membership.create({
       data: { userId: invited.id, householdId, role: 'member' },
     });
@@ -187,8 +150,6 @@ export class HouseholdsService {
       select: { ownerId: true },
     });
 
-    // Інваріант: домівка не може лишитись без власника.
-    // Такі перевірки — це бізнес-правило (422), а не помилка формату (400).
     if (household.ownerId === memberUserId) {
       throw new BadRequestException({
         error: 'CANNOT_REMOVE_OWNER',

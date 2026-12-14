@@ -27,14 +27,6 @@ import {
 } from './items.dto';
 import type { AuthUser } from '../common/types';
 
-/**
- * Маршрути навмисно вкладені: /households/:householdId/items
- *
- * Чому не пласкі /items?householdId=…:
- *  • ієрархія видно з URL — зрозуміло, що річ не існує поза домівкою;
- *  • householdId неможливо «забути» — він частина шляху, а не опційний параметр;
- *  • легше писати правила доступу: усе під /households/:id перевіряє членство.
- */
 @Controller('households/:householdId/items')
 export class ItemsController {
   constructor(private readonly items: ItemsService) {}
@@ -43,8 +35,6 @@ export class ItemsController {
   list(
     @CurrentUser() user: AuthUser,
     @Param('householdId', ParseUUIDPipe) householdId: string,
-    // Той самий Zod-пайп чудово валідує і query-параметри.
-    // Query завжди приходить рядками, тому в схемі z.coerce.number().
     @Query(zodBody(listItemsQuerySchema)) query: ListItemsQuery,
   ) {
     return this.items.list(user.id, householdId, query);
@@ -73,12 +63,6 @@ export class ItemsController {
     return this.items.create(user.id, householdId, dto);
   }
 
-  /**
-   * PATCH, а не PUT.
-   * PUT за семантикою замінює ресурс цілком: не передала поле — воно стерлось.
-   * PATCH змінює тільки надіслані поля. Для форми редагування картки
-   * потрібен саме PATCH.
-   */
   @Patch(':itemId')
   update(
     @CurrentUser() user: AuthUser,
@@ -89,17 +73,6 @@ export class ItemsController {
     return this.items.update(user.id, householdId, itemId, dto);
   }
 
-  /**
-   * Окремий ендпойнт для зміни кількості.
-   *
-   * Приймає ДЕЛЬТУ (+1 / -1), а не нове значення — і це принципово.
-   * Якби клієнт слав `quantity: 9`, він мусив би спочатку прочитати 10,
-   * відняти в себе й надіслати результат — тобто відтворив би рівно ту саму
-   * гонку «прочитав-порахував-записав», від якої ми тікаємо.
-   * Дельта дозволяє базі порахувати самій: quantity = quantity + delta.
-   *
-   * Це та сама ідея, що й у Stripe: клієнт каже НАМІР, а не кінцевий стан.
-   */
   @Post(':itemId/quantity')
   adjustQuantity(
     @CurrentUser() user: AuthUser,
