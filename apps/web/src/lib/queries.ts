@@ -269,8 +269,7 @@ export function useAddToShoppingList(householdId: string) {
         input,
         // Ключ генерується ОДИН РАЗ на виклик мутації. React Query при
         // ретраї викличе mutationFn заново — і згенерує новий ключ.
-        // Для повної коректності ключ треба зберігати у змінних мутації;
-        // це навмисно лишено як вправа в docs/EXERCISES.md.
+        // Для повної коректності ключ треба зберігати у змінних мутації.
         { idempotencyKey: newIdempotencyKey() },
       ),
     onSuccess: () => {
