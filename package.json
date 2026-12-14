@@ -2,7 +2,7 @@
   "name": "domivka",
   "version": "1.0.0",
   "private": true,
-  "description": "Домівка — трекер речей у домі. Навчальний повнофункціональний проєкт: Next.js + NestJS + PostgreSQL.",
+  "description": "Domivka: a household inventory tracker (Next.js + NestJS + PostgreSQL).",
   "workspaces": [
     "apps/api",
     "apps/web"
@@ -20,7 +20,6 @@
     "studio": "npm run -w @domivka/api prisma:studio",
     "typecheck": "npm run -w @domivka/api typecheck && npm run -w @domivka/web typecheck",
     "build": "npm run -w @domivka/api build && npm run -w @domivka/web build",
-    "race-test": "npm run -w @domivka/api race-test",
     "db:dump": "bash apps/api/scripts/db-dump.sh",
     "db:restore": "bash apps/api/scripts/db-restore.sh"
   },

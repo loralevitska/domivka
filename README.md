@@ -1,319 +1,60 @@
-# 🌿 Домівка
+# Domivka
 
-**Трекер речей у домі: що в нас є і де воно лежить.**
+A household inventory tracker: what you have at home and where it is.
 
-Ввела «скотч» → бачиш: *Кухня / Тумбочка права нижня / Біла коробка*.
-Зайшла в «Консервацію» → компот 1 банка, кукурудза 2 банки, аджика 1 банка.
-Хлопець відкрив із телефона й знайшов кетчуп, якого «немає».
+Search for an item and see its location path (room / furniture / box), track quantities,
+get low-stock alerts and keep a shopping list. One account can manage several households
+and share them with other people. The interface is available in Ukrainian and English.
 
-Одна людина може вести кілька домівок — «Наша квартира» і «Дім батьків» — і давати доступ іншим.
+## Stack
 
----
-
-## 📌 Це не просто пет-проєкт
-
-Це **навчальний стенд під технічну співбесіду**. Кожна тема з твого довідника, яку треба закрити, тут реалізована в живому коді й пояснена коментарем прямо на місці — не «як писати правильно», а **що саме зламається, якщо зробити інакше, і як це перевірити руками**.
-
-Три файли, з яких варто почати:
-
-| Файл | Що там |
+| Layer | Technologies |
 |---|---|
-| **`docs/LEARNING-MAP.md`** | Мапа: тема з довідника → конкретний файл і рядок у проєкті |
-| **`docs/EXERCISES.md`** | 27 вправ: зламай, подивись, полагодь, скажи вголос |
-| **`docs/ROADMAP.md`** | Що дописати самій, коли ці теми стануть легкими |
-| **`docs/DEPLOY.md`** | Викласти в інтернет безкоштовно, щоб уся сімʼя користувалась із телефонів |
+| Frontend (`apps/web`) | Next.js 15 (App Router), React 19, TanStack Query, Tailwind |
+| Backend (`apps/api`) | NestJS 11, Prisma 6, Zod |
+| Database | PostgreSQL 16 in Docker |
 
-Три місця, де найбільше користі за найменший час:
+The repo is an npm workspaces monorepo; one install covers both apps.
 
-1. `apps/api/prisma/sql/isolation-playground.sql` — гонки й рівні ізоляції руками у двох вікнах psql
-2. `apps/api/src/items/items.service.ts` → `adjustQuantity()` — атомарний UPDATE проти lost update
-3. `apps/web/src/components/quantity-stepper.tsx` — що насправді робить `setState`
+## Running locally
 
----
-
-## 🛠 Стек
-
-| Шар | Технології |
-|---|---|
-| Фронтенд | Next.js 15 (App Router), React 19, TypeScript, TanStack Query, Tailwind |
-| Бекенд | NestJS 11, TypeScript, Prisma 6, Zod |
-| База | PostgreSQL 16 (у Docker) |
-| Мови інтерфейсу | 🇺🇦 українська + 🇬🇧 англійська, перемикач у шапці |
-
-Монорепо на npm workspaces: `apps/api` (бекенд) і `apps/web` (фронтенд), один `npm install` на все.
-
----
-
-## 🚀 Запуск: 6 кроків, ~5 хвилин
-
-### 0. Що має бути встановлено
+Requirements: Node.js 20.11+ and a running Docker.
 
 ```bash
-node -v      # потрібно 20.11 або новіше
-docker -v    # Docker Desktop має бути запущений
-```
+# 1. Install dependencies and generate the Prisma client
+npm run setup
 
-Якщо Node старий — постав через [nvm](https://github.com/nvm-sh/nvm) або `brew install node`.
-Docker Desktop: https://www.docker.com/products/docker-desktop/ — **важливо: він має бути ЗАПУЩЕНИЙ** (іконка кита в меню-барі), інакше наступний крок скаже `Cannot connect to the Docker daemon`.
-
-### 1. Залежності
-
-```bash
-cd ~/Documents/projects/domivka
-npm install
-```
-
-### 2. Підняти базу
-
-```bash
-npm run db:up
-```
-
-Це запустить PostgreSQL 16 у контейнері на порту **5433** (не 5432 — щоб не конфліктувати з базою, яка може вже стояти в системі).
-
-Перевірити, що вона жива:
-
-```bash
-docker compose ps
-# STATUS має бути "healthy"
-```
-
-### 3. Налаштування (.env)
-
-```bash
+# 2. Create env files (the defaults work for local development)
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
-```
 
-Для локальної роботи міняти в них нічого не треба — усе вже прописано.
-`.env` у `.gitignore`, у репозиторій поїде тільки `.env.example`.
+# 3. Start PostgreSQL (port 5433)
+npm run db:up
 
-### 4. Створити таблиці, індекси й демо-дані
+# 4. Create tables, extra indexes and demo data
+npm run -w @domivka/api db:setup
 
-```bash
-npm run migrate      # створює таблиці зі schema.prisma
-                     # запитає назву міграції → напиши: init
-npm run -w @domivka/api prisma:extras   # часткові індекси, CHECK, pg_trgm
-npm run seed         # демо-дані: квартира зі скотчем, компотом і шкарпетками
-```
-
-> **Що робить крок «extras».** Prisma не вміє описувати часткові унікальні індекси, CHECK-констрейнти й розширення Postgres. Вони лежать окремо в `apps/api/prisma/sql/extras.sql` і застосовуються цією командою. Файл ідемпотентний — можна ганяти скільки завгодно разів. Пояснення, чому так, — у коментарях усередині файлу.
-
-### 5. Запустити
-
-```bash
+# 5. Start the API and the web app
 npm run dev
 ```
 
-Піднімуться обидва застосунки одночасно:
+- Web: http://localhost:3000
+- API: http://localhost:4000 (readiness check: http://localhost:4000/health/ready)
 
-- 🌐 **http://localhost:3000** — сайт
-- ⚙️ http://localhost:4000 — API
-- ❤️ http://localhost:4000/health/ready — перевірка, що бекенд бачить базу
+Demo login: `lora@domivka.local` / `domivka123` (a second account: `partner@domivka.local` / `domivka123`).
 
-### 6. Увійти
+## Scripts
 
-```
-пошта:  lora@domivka.local
-пароль: domivka123
-```
-
-Другий акаунт, щоб перевірити спільний доступ і гонки з двох вкладок:
-`partner@domivka.local` / `domivka123`
-
----
-
-## 📖 Усі команди
-
-| Команда | Що робить |
+| Command | What it does |
 |---|---|
-| `npm run dev` | Фронт + бекенд разом |
-| `npm run dev:api` / `npm run dev:web` | Щось одне |
-| `npm run db:up` / `npm run db:down` | Підняти / зупинити базу (дані лишаються) |
-| `npm run db:reset` | Знести базу разом з даними й підняти заново |
-| `npm run migrate` | Створити й застосувати міграцію |
-| `npm run seed` | Наповнити демо-даними (ідемпотентно) |
-| `npm run studio` | Prisma Studio — база у браузері |
-| `npm run race-test` | ⭐ Довести, що атомарний UPDATE рятує від lost update |
-| `npm run typecheck` | Перевірка типів у обох застосунках |
-| `npm run build` | Продакшн-збірка |
-
-Підключитись до бази в терміналі (знадобиться для вправ з ізоляцією):
-
-```bash
-docker compose exec db psql -U domivka -d domivka
-```
-
-Візуальний клієнт (необовʼязково) — http://localhost:8081, логін `domivka@local.dev` / `domivka`:
-
-```bash
-docker compose --profile tools up -d
-```
-
----
-
-## 🗺 Структура
-
-```
-domivka/
-├── docker-compose.yml          Postgres 16 + (опційно) pgAdmin
-├── docs/
-│   ├── LEARNING-MAP.md         тема з довідника → файл у проєкті
-│   ├── EXERCISES.md            27 практичних вправ
-│   ├── ROADMAP.md              що дописати далі й навіщо
-│   └── GITHUB.md               як залити на GitHub
-│
-├── apps/api/                   ── БЕКЕНД (NestJS) ──
-│   ├── prisma/
-│   │   ├── schema.prisma       ⭐ схема БД з поясненням кожного індексу
-│   │   ├── seed.ts             демо-дані
-│   │   └── sql/
-│   │       ├── extras.sql          часткові індекси, CHECK, pg_trgm
-│   │       ├── isolation-playground.sql  ⭐ гонки й ізоляція у двох вікнах psql
-│   │       └── explain-playground.sql    ⭐ EXPLAIN, індекси, N+1, пагінація
-│   ├── scripts/race-test.ts    ⭐ 50 паралельних запитів: наївно vs атомарно
-│   └── src/
-│       ├── main.ts             транспорт: ліміти, куки, request-id, shutdown
-│       ├── auth/               JWT у httpOnly-куці, реєстрація в транзакції
-│       ├── households/         ⭐ авторизація на рівні обʼєкта (OWASP #1)
-│       ├── items/              ⭐ транзакції, атомарний UPDATE, keyset, N+1
-│       ├── locations/          ⭐ рекурсивний CTE: дерево місць
-│       ├── categories/
-│       ├── search/             ⭐ пошук + збірка шляхів без N+1
-│       ├── shopping-list/      ⭐ ідемпотентність + унікальний індекс
-│       ├── uploads/            завантаження фото й що тут небезпечно
-│       ├── health/             liveness vs readiness — і чому їх два
-│       └── common/             Zod-пайп, мапінг помилок, курсори, ідемпотентність
-│
-└── apps/web/                   ── ФРОНТЕНД (Next.js) ──
-    └── src/
-        ├── app/                маршрути App Router
-        ├── components/
-        │   ├── quantity-stepper.tsx  ⭐ setState під капотом + batching
-        │   ├── search-box.tsx        ⭐ race condition при фетчі
-        │   ├── item-card.tsx         ⭐ чому key={index} — це баг
-        │   ├── location-tree.tsx     рекурсивний компонент, коли НЕ треба useMemo
-        │   └── item-form.tsx         controlled/uncontrolled, оптимістичний лок
-        ├── lib/
-        │   ├── api-client.ts   fetch-обгортка, Idempotency-Key, AbortSignal
-        │   ├── queries.ts      ⭐ ключі кешу, оптимістичні апдейти з відкатом
-        │   └── household-context.tsx  що є станом, а що — кешем сервера
-        └── i18n/               укр/англ, типобезпечні словники
-```
-
-⭐ — файли з найбільшою кількістю навчального матеріалу.
-
----
-
-## 🧪 Головна перевірка: гонка на 50 запитів
-
-Коли все запущено, у **окремому** терміналі:
-
-```bash
-npm run race-test
-```
-
-Скрипт зробить дві речі:
-
-1. **Наївний код** (`прочитав → порахував → записав`) на 50 паралельних запитах — і покаже, скільки оновлень **загубилось**.
-2. **Ендпойнт API** з атомарним `UPDATE ... SET quantity = quantity - 1 WHERE ... AND quantity >= 1` — і покаже, що не загубилось **жодне**.
-
-Це та сама проблема, що й у питанні про промокод на співбесіді. Після цього скрипта фраза *«транзакція сама по собі не рятує від lost update, бо на READ COMMITTED обидві прочитають однакове значення»* перестане бути завченою.
-
----
-
-## 🩹 Якщо щось не працює
-
-| Симптом | Що робити |
-|---|---|
-| `Cannot connect to the Docker daemon` | Запусти Docker Desktop і почекай, поки кит перестане блимати |
-| `port 5433 already allocated` | Хтось уже займає порт: `docker compose down`, або зміни порт у `docker-compose.yml` і в `DATABASE_URL` |
-| `Can't reach database server` | `docker compose ps` → якщо не `healthy`, дивись `docker compose logs db` |
-| `P1001` при `npm run migrate` | База ще піднімається. Почекай 5 секунд і повтори |
-| Порожній сайт, у консолі 401 | Не залогінена. Відкрий http://localhost:3000/login |
-| `EADDRINUSE :3000` або `:4000` | Старий процес не помер: `lsof -ti:3000 \| xargs kill` |
-| Зміни в `schema.prisma` не видно | `npm run migrate`, потім перезапусти `npm run dev` |
-| Хочу почати з чистого аркуша | `npm run db:reset && npm run migrate && npm run -w @domivka/api prisma:extras && npm run seed` |
-| **Сторінки відкриваються по 10–20 секунд** | Це режим розробки, а не проєкт. Дивись розділ «Чому dev повільний» нижче |
-
----
-
-## ⚡ Чому dev повільний — і що з цим зробили
-
-Якщо в консолі видно `Compiling /items/[itemId] ... 23.8s`, це **не** означає, що проєкт важкий. Так влаштований режим розробки:
-
-- Next компілює маршрути **на вимогу**, при першому відкритті. Зайшла на `/rooms` — саме зараз збирається її бандл. Другий раз та сама сторінка вже 200 мс (видно в тому ж лозі: `7975ms`, потім `229ms`).
-- Кожна правда про швидкість — у продакшн-збірці: `npm run build && npm start`. Там усе вже зібране, і сторінки віддаються за десятки мілісекунд.
-
-Що змінено, щоб не страждати:
-
-**1. Turbopack замість webpack.** `npm run dev` тепер запускається з `--turbopack`. Заміряно на цьому ж проєкті:
-
-| | webpack | Turbopack |
-|---|---|---|
-| компіляція `/rooms` | 4.8 с | **0.66 с** |
-| компіляція `/items/[itemId]` | 23.8 с | ~1 с |
-| повторний запит | 229 мс | 154 мс |
-
-Якщо колись знадобиться старий бандлер — `npm run dev:webpack`.
-
-**2. `loading.tsx` у корені `app/`.** Тепер при переході одразу показується скелетон, а не стара сторінка. Це синтаксичний цукор для `<Suspense>`, яким Next обгортає сегмент маршруту.
-
-**3. Індикатор на посиланнях** (`components/nav-link.tsx`, хук `useLinkStatus`). Натиснута вкладка одразу підсвічує смужку — стає видно, що клік зарахований.
-
-Пункти 2 і 3 — це не про швидкість, а про **сприйняту** швидкість: інтерфейс, який мовчить у відповідь на дію, здається зламаним навіть коли працює. Той самий принцип, що й в оптимістичних апдейтах.
-
----
-
-## 🔐 Що тут зроблено «по-дорослому», а що спрощено
-
-Це чесний список — саме з таких формулювань складається хороша відповідь на співбесіді.
-
-**Зроблено як у продакшені:**
-
-- токен у `httpOnly; SameSite=Lax` куці, не в localStorage;
-- пароль — bcrypt, однакова відповідь на «немає такого email» і «невірний пароль»;
-- усе закрито за замовчуванням, публічні ендпойнти — явним `@Public()`;
-- кожен запит до даних скоупиться домівкою → чужу річ дістати неможливо;
-- 404 замість 403 на чужі ресурси, щоб не зливати їх існування;
-- унікальні констрейнти замість перевірок «а чи вже є» (перевірка має вікно гонки, індекс — ні);
-- атомарні `UPDATE` для лічильників, оптимістичний лок для форм;
-- ідемпотентність на POST через `Idempotency-Key`;
-- ліміти на розмір тіла, rate limiting, окремий жорсткіший ліміт на логін;
-- валідація на межі через Zod зі `strip` невідомих полів (захист від mass assignment);
-- єдиний мапінг помилок у коректні HTTP-коди;
-- graceful shutdown і два різні health-check.
-
-**Свідомо спрощено (і кожне спрощення пояснене в коді):**
-
-- JWT довгий і без refresh-ротації — правильно було б 15 хв + refresh у БД;
-- фото не перевіряються за магічними байтами й роздаються з того самого домену;
-- учасник додається одразу за email, без листа-запрошення;
-- немає черг, кешу, метрик і трейсів — це наступний крок, див. `docs/ROADMAP.md`;
-- типи API продубльовані руками на фронті — у продакшені їх генерують або виносять у спільний пакет;
-- `window.confirm` замість власної модалки.
-
----
-
-## 📤 Далі
-
-- **Залити на GitHub** → `docs/GITHUB.md`
-- **Викласти в інтернет** (безкоштовно, з телефона, для сімʼї) → `docs/DEPLOY.md`
-- **Почати вчитись** → `docs/LEARNING-MAP.md`, потім `docs/EXERCISES.md`
-- **Розширювати** → `docs/ROADMAP.md`
-
----
-
-## 🌍 Коротко про деплой
-
-Повна інструкція — у `docs/DEPLOY.md`, тут лише суть:
-
-**Vercel** (сайт) + **Render** (API) + **Neon** (Postgres) + **Cloudflare R2** (фото) = $0/міс.
-
-Дві речі, які роблять це можливим і про які варто знати заздалегідь:
-
-1. **Фото не можна тримати на диску інстансу.** На безкоштовних хостингах файлова система ефемерна: при кожному деплої вона створюється з нуля. Тому в проєкті є `StorageService` із двома драйверами — `local` для розробки й `s3` для продакшену. У базі зберігається **ключ**, а не URL: переїзд на інше сховище — це зміна змінної середовища, а не міграція всіх рядків.
-
-2. **Фото стискаються на сервері.** `sharp` конвертує в webp, ресайзить до 1600px і робить окрему мініатюру 400px. 3 МБ з телефона → ~200 КБ + 15 КБ. Це різниця між застосунком, який працює на мобільному інтернеті, і тим, який не працює.
-
-Плюс: реєстрація закрита інвайт-кодом (`REGISTRATION_MODE=invite`), є PWA-маніфест для «Додати на головний екран», і `npm run db:dump` / `db:restore` для бекапів і переїзду.
+| `npm run dev` | Start the API and the web app together |
+| `npm run dev:api` / `npm run dev:web` | Start only one of them |
+| `npm run db:up` / `npm run db:down` | Start / stop the database (data is kept) |
+| `npm run db:reset` | Recreate the database container and wipe its data |
+| `npm run migrate` | Create and apply a Prisma migration |
+| `npm run seed` | Load demo data |
+| `npm run studio` | Open Prisma Studio |
+| `npm run typecheck` | Type-check both apps |
+| `npm run build` | Production build of both apps |
+| `npm run db:dump` | Dump the database to `backups/` |
+| `npm run db:restore -- <file>` | Restore the database from a dump |

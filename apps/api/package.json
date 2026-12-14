@@ -14,7 +14,6 @@
     "prisma:seed": "prisma db seed",
     "prisma:studio": "prisma studio",
     "db:setup": "npm run prisma:migrate -- --name init && npm run prisma:extras && npm run prisma:seed",
-    "race-test": "tsx scripts/race-test.ts",
     "db:dump": "bash scripts/db-dump.sh",
     "db:restore": "bash scripts/db-restore.sh",
     "start:prod": "npx prisma migrate deploy && npx prisma db execute --file ./prisma/sql/extras.sql --schema ./prisma/schema.prisma && node dist/main.js"
