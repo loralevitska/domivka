@@ -37,12 +37,6 @@ export class ShoppingListController {
     @CurrentUser() user: AuthUser,
     @Param('householdId', ParseUUIDPipe) householdId: string,
     @Body(zodBody(addShoppingItemSchema)) dto: AddShoppingItemDto,
-    /**
-     * Заголовок Idempotency-Key. Клієнт генерує UUID один раз на дію
-     * (не на спробу!) і повторює його при ретраях.
-     * Саме так це працює в Stripe: ключ належить наміру, а не запиту.
-     * Фронт: apps/web/src/lib/api-client.ts
-     */
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     return this.shoppingList.addItem(user.id, householdId, dto, idempotencyKey);

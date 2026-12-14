@@ -18,9 +18,6 @@ export class CategoriesService {
     const categories = await this.prisma.category.findMany({
       where: { householdId },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      // _count з фільтром — рахує тільки невидалені речі, і робить це в базі.
-      // Альтернатива «дістати всі речі й порахувати в JS» тягне через мережу
-      // мегабайти заради одного числа.
       include: { _count: { select: { items: { where: { deletedAt: null } } } } },
     });
 
@@ -33,7 +30,6 @@ export class CategoriesService {
     }));
   }
 
-  /** Вміст категорії: «зайшла в Консервацію — бачу компот 1, кукурудза 2…» */
   async contents(userId: string, householdId: string, categoryId: string) {
     await this.access.requireAccess(userId, householdId);
 
@@ -69,8 +65,6 @@ export class CategoriesService {
         sortOrder: dto.sortOrder,
       },
     });
-    // Дубль slug → P2002 → 409 через AllExceptionsFilter. Знову без
-    // попередньої перевірки «а чи існує»: покладаємось на @@unique.
   }
 
   async update(userId: string, householdId: string, categoryId: string, dto: UpdateCategoryDto) {
@@ -96,16 +90,9 @@ export class CategoriesService {
       throw new NotFoundException({ error: 'NOT_FOUND', message: 'Категорію не знайдено' });
     }
 
-    // Речі не зникають: у схемі onDelete: SetNull — вони просто лишаються
-    // без категорії. Це свідомий вибір на користь збереження даних.
     return { ok: true };
   }
 
-  /**
-   * Проста транслітерація кирилиці в латиницю для slug.
-   * Навмисно без зовнішньої бібліотеки: 20 рядків проти ще однієї
-   * залежності, яку доведеться оновлювати роками.
-   */
   private slugify(input: string): string {
     const map: Record<string, string> = {
       а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh',
@@ -123,7 +110,6 @@ export class CategoriesService {
       .replace(/^-+|-+$/g, '')
       .slice(0, 60);
 
-    // Порожній slug (назва з самих емодзі) зламав би URL — підстраховуємось.
     return slug || `cat-${Date.now().toString(36)}`;
   }
 }

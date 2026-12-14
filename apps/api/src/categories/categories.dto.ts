@@ -1,10 +1,5 @@
 import { z } from 'zod';
 
-/**
- * slug генерується з назви, якщо його не передали.
- * Транслітерація тут навмисно проста: slug потрібен лише для URL і
- * стабільного ідентифікатора, а не для SEO.
- */
 export const createCategorySchema = z.object({
   name: z.string().trim().min(1, 'Вкажіть назву').max(60),
   slug: z

@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 export const createHouseholdSchema = z.object({
   name: z.string().trim().min(1, 'Вкажіть назву').max(80),
-  /** Наповнити стандартними кімнатами й категоріями */
   withDefaults: z.boolean().default(true),
 });
 export type CreateHouseholdDto = z.infer<typeof createHouseholdSchema>;

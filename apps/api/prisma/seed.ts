@@ -1,18 +1,3 @@
-/**
- * ─────────────────────────────────────────────────────────────────────────────
- *  СІД — демо-дані, щоб застосунок не зустрічав порожнім екраном.
- *
- *  Запуск:  npm run seed        (з кореня проєкту)
- *
- *  Сід ІДЕМПОТЕНТНИЙ: можна ганяти скільки завгодно разів, дублів не буде.
- *  Це не примха — сід, який падає з 23505 при другому запуску, дратує щодня.
- *  Прийом той самий, що і в застосунку: upsert по унікальному ключу.
- *
- *  ДАНІ ДЛЯ ВХОДУ:
- *     пошта:  lora@domivka.local
- *     пароль: domivka123
- * ─────────────────────────────────────────────────────────────────────────────
- */
 import { PrismaClient, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
@@ -32,7 +17,6 @@ async function main(): Promise<void> {
     create: { email: DEMO_EMAIL, passwordHash, name: 'Лора', locale: 'uk' },
   });
 
-  // Партнер — щоб було на кому перевіряти спільний доступ і гонки.
   const partner = await prisma.user.upsert({
     where: { email: 'partner@domivka.local' },
     update: {},
@@ -44,7 +28,6 @@ async function main(): Promise<void> {
     },
   });
 
-  // ── Домівка ───────────────────────────────────────────────────────────────
   let household = await prisma.household.findFirst({
     where: { ownerId: user.id, name: 'Наша квартира' },
   });
@@ -67,8 +50,6 @@ async function main(): Promise<void> {
     create: { userId: partner.id, householdId: household.id, role: 'member' },
   });
 
-  // Друга домівка — «дім батьків». Саме той сценарій-конструктор,
-  // заради якого в схемі є Household і Membership.
   let parents = await prisma.household.findFirst({
     where: { ownerId: user.id, name: 'Дім батьків' },
   });
@@ -80,7 +61,6 @@ async function main(): Promise<void> {
     await prisma.shoppingList.create({ data: { householdId: parents.id } });
   }
 
-  // ── Категорії ─────────────────────────────────────────────────────────────
   const categoryData = [
     { name: 'Продукти', slug: 'products', icon: '🥫' },
     { name: 'Консервація', slug: 'preserves', icon: '🍅' },
@@ -106,9 +86,6 @@ async function main(): Promise<void> {
     categories.set(category.slug, created.id);
   }
 
-  // ── Дерево локацій ────────────────────────────────────────────────────────
-  // Саме той сценарій із твого опису:
-  //   Кухня → тумбочка права нижня → біла коробка → (у ній скотч)
   const locations = new Map<string, string>();
 
   async function upsertLocation(
@@ -148,7 +125,6 @@ async function main(): Promise<void> {
   await upsertLocation('bathroom', 'Ванна', 'room', null, '🛁');
   await upsertLocation('under-sink', 'Під раковиною', 'container', 'bathroom', '🧴');
 
-  // ── Речі ──────────────────────────────────────────────────────────────────
   const items: Array<{
     name: string;
     category: string;
@@ -159,7 +135,6 @@ async function main(): Promise<void> {
     notes?: string;
     description?: string;
   }> = [
-    // головний демо-сценарій: пошук «скотч»
     {
       name: 'Скотч',
       category: 'stationery',
@@ -174,31 +149,26 @@ async function main(): Promise<void> {
     { name: 'Ізолента', category: 'stationery', location: 'white-box', quantity: 3, unit: 'шт' },
     { name: 'Батарейки АА', category: 'other', location: 'white-box', quantity: 4, unit: 'шт', minQuantity: 4 },
 
-    // консервація — сценарій «зайшла в категорію й бачу перелік»
     { name: 'Компот вишневий', category: 'preserves', location: 'pantry-shelf-2', quantity: 1, unit: 'банка', minQuantity: 2 },
     { name: 'Кукурудза консервована', category: 'preserves', location: 'pantry-shelf-2', quantity: 2, unit: 'банка' },
     { name: 'Аджика', category: 'preserves', location: 'pantry-shelf-2', quantity: 1, unit: 'банка' },
     { name: 'Огірки квашені', category: 'preserves', location: 'pantry-shelf-2', quantity: 3, unit: 'банка' },
     { name: 'Томатна паста', category: 'preserves', location: 'upper-cabinet', quantity: 2, unit: 'шт' },
 
-    // холодильник — сценарій «він думає, що кетчупу немає»
     { name: 'Кетчуп', category: 'products', location: 'fridge-door', quantity: 1, unit: 'шт', notes: 'Стоїть у дверцятах, за молоком' },
     { name: 'Молоко', category: 'products', location: 'fridge', quantity: 2, unit: 'л', minQuantity: 1 },
     { name: 'Сир твердий', category: 'products', location: 'fridge', quantity: 0.4, unit: 'кг' },
     { name: 'Вареники з вишнею', category: 'frozen', location: 'freezer', quantity: 1, unit: 'упак' },
     { name: 'Ягоди заморожені', category: 'frozen', location: 'freezer', quantity: 2, unit: 'упак' },
 
-    // крупи
     { name: 'Гречка', category: 'grains', location: 'upper-cabinet', quantity: 1.5, unit: 'кг', minQuantity: 1 },
     { name: 'Рис', category: 'grains', location: 'upper-cabinet', quantity: 0.8, unit: 'кг', minQuantity: 1 },
     { name: 'Макарони', category: 'grains', location: 'upper-cabinet', quantity: 3, unit: 'упак' },
 
-    // побут
     { name: 'Пральний порошок', category: 'household-chemicals', location: 'under-sink', quantity: 1, unit: 'упак', minQuantity: 1 },
     { name: 'Засіб для миття посуду', category: 'household-chemicals', location: 'under-sink', quantity: 2, unit: 'шт' },
     { name: 'Губки для посуду', category: 'household-chemicals', location: 'under-sink', quantity: 5, unit: 'шт', minQuantity: 3 },
 
-    // «його шкарпетки»
     { name: 'Шкарпетки чорні', category: 'clothes', location: 'socks-drawer', quantity: 8, unit: 'пар', notes: 'Верхня шухляда шафи, ліва половина' },
     { name: 'Шкарпетки спортивні', category: 'clothes', location: 'socks-drawer', quantity: 4, unit: 'пар' },
 
@@ -227,7 +197,6 @@ async function main(): Promise<void> {
     });
   }
 
-  // ── Історія покупок для скотча ────────────────────────────────────────────
   const tape = await prisma.item.findFirst({ where: { householdId: household.id, name: 'Скотч' } });
   if (tape) {
     const purchasesCount = await prisma.purchase.count({ where: { itemId: tape.id } });
@@ -261,7 +230,6 @@ async function main(): Promise<void> {
     }
   }
 
-  // ── Список покупок ────────────────────────────────────────────────────────
   let list = await prisma.shoppingList.findFirst({
     where: { householdId: household.id, isArchived: false },
   });

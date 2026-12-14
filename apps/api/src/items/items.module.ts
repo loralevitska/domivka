@@ -5,7 +5,7 @@ import { ItemsService } from './items.service';
 import { LocationsModule } from '../locations/locations.module';
 
 @Module({
-  imports: [LocationsModule], // потрібен getPath() для «хлібних крихт»
+  imports: [LocationsModule],
   controllers: [ItemsController],
   providers: [ItemsService],
   exports: [ItemsService],
