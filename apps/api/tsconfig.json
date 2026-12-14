@@ -14,12 +14,6 @@
     "incremental": true,
     "skipLibCheck": true,
 
-    // ── Суворі перевірки. Це не бюрократія, це безкоштовні баги, знайдені
-    //    до запуску. Найкорисніші два:
-    //    strictNullChecks — TS змушує розрізняти «немає значення» і «є, але порожнє»;
-    //    noUncheckedIndexedAccess — arr[0] має тип T | undefined, а не T,
-    //    бо масив може бути порожнім. Саме тут ловляться «cannot read
-    //    properties of undefined» ще в редакторі.
     "strict": true,
     "strictNullChecks": true,
     "noImplicitAny": true,
@@ -27,7 +21,6 @@
     "noFallthroughCasesInSwitch": true,
     "forceConsistentCasingInFileNames": true,
 
-    // Nest використовує декоратори й метадані, тому потрібні ці дві опції вище.
     "strictPropertyInitialization": false,
     "resolveJsonModule": true
   },
