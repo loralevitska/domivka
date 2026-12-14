@@ -41,3 +41,6 @@ coverage/
 
 # бекапи бази — можуть містити персональні дані
 backups/
+
+/factory/jobs/
+/.worktrees/
