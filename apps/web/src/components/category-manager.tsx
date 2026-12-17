@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { useCreateCategory, useDeleteCategory, useUpdateCategory } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
+import { EmojiPicker } from './emoji-picker';
 
 // Deleting a category keeps its items (onDelete: SetNull).
 export function CategoryManager({
@@ -87,14 +88,7 @@ export function CategoryManager({
               maxLength={60}
               required
             />
-            <input
-              className="input w-20 text-center"
-              value={icon}
-              onChange={(event) => setIcon(event.target.value)}
-              maxLength={2}
-              aria-label={t('categories.icon')}
-              placeholder="📦"
-            />
+            <EmojiPicker value={icon} defaultEmoji="📦" onChange={setIcon} />
           </div>
           <button
             type="submit"
@@ -163,14 +157,7 @@ export function CategoryCreateForm({ householdId }: { householdId: string }) {
           maxLength={60}
           required
         />
-        <input
-          className="input w-20 text-center"
-          value={icon}
-          onChange={(event) => setIcon(event.target.value)}
-          maxLength={2}
-          aria-label={t('categories.icon')}
-          placeholder="🧂"
-        />
+        <EmojiPicker value={icon} defaultEmoji="📦" onChange={setIcon} />
       </div>
 
       {error ? (
