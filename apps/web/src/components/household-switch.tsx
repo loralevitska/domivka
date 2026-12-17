@@ -12,7 +12,7 @@ export function HouseholdSwitch() {
       value={householdId ?? ''}
       onChange={(event) => setHouseholdId(event.target.value)}
       aria-label="Домівка"
-      className="max-w-[9.5rem] truncate rounded-xl border border-forest-700 bg-forest-900 px-3 py-2 text-sm text-cream"
+      className="min-w-0 max-w-[9.5rem] truncate rounded-xl border border-forest-700 bg-forest-900 px-3 py-2 text-sm text-cream"
     >
       {households.map((household) => (
         <option key={household.id} value={household.id}>
