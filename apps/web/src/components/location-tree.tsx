@@ -47,11 +47,23 @@ function LocationBranch({ node, level }: { node: LocationNode; level: number }) 
 
         <Link
           href={`/rooms/${node.id}`}
-          className="flex min-h-11 flex-1 items-center gap-2 rounded-xl px-2 hover:bg-forest-800/70"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-2 hover:bg-forest-800/70"
         >
-          <span aria-hidden className="text-lg">
-            {node.icon ?? kindIcon(node.kind)}
-          </span>
+          {node.photoUrl ? (
+            <img
+              src={node.photoThumbUrl ?? node.photoUrl}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              width={36}
+              height={36}
+              className="h-9 w-9 shrink-0 rounded-lg object-cover"
+            />
+          ) : (
+            <span aria-hidden className="text-lg">
+              {node.icon ?? kindIcon(node.kind)}
+            </span>
+          )}
           <span className="flex-1 truncate">{node.name}</span>
 
           {totalInside > 0 ? (

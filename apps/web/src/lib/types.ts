@@ -62,7 +62,13 @@ export interface SearchResult {
   location: { id: string; name: string | null; path: string } | null;
 }
 
-export interface LocationNode {
+export interface LocationPhoto {
+  photoPath: string | null;
+  photoUrl: string | null;
+  photoThumbUrl: string | null;
+}
+
+export interface LocationNode extends LocationPhoto {
   id: string;
   name: string;
   kind: 'room' | 'furniture' | 'container';
@@ -73,9 +79,9 @@ export interface LocationNode {
 }
 
 export interface LocationContents {
-  location: { id: string; name: string; kind: string; icon: string | null };
+  location: { id: string; name: string; kind: string; icon: string | null } & LocationPhoto;
   path: Array<{ id: string; name: string; kind: string; icon: string | null }>;
-  children: Array<{ id: string; name: string; kind: string; icon: string | null; itemsCount: number }>;
+  children: Array<{ id: string; name: string; kind: string; icon: string | null; itemsCount: number } & LocationPhoto>;
   items: ItemSummary[];
 }
 

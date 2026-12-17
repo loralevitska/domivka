@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 
 import { PrismaService } from '../prisma/prisma.service';
 import { HouseholdAccessService } from '../households/household-access.service';
-import { mapItem } from '../items/item.mapper';
+import { mapItem, mapPhoto } from '../items/item.mapper';
 import type { CreateLocationDto, UpdateLocationDto } from './locations.dto';
 
 export interface LocationNode {
@@ -10,6 +10,9 @@ export interface LocationNode {
   name: string;
   kind: string;
   icon: string | null;
+  photoPath: string | null;
+  photoUrl: string | null;
+  photoThumbUrl: string | null;
   sortOrder: number;
   itemsCount: number;
   children: LocationNode[];
@@ -40,6 +43,7 @@ export class LocationsService {
         name: location.name,
         kind: location.kind,
         icon: location.icon,
+        ...mapPhoto(location.photoPath),
         sortOrder: location.sortOrder,
         itemsCount: location._count.items,
         children: [],
@@ -138,13 +142,20 @@ export class LocationsService {
     });
 
     return {
-      location: { id: location.id, name: location.name, kind: location.kind, icon: location.icon },
+      location: {
+        id: location.id,
+        name: location.name,
+        kind: location.kind,
+        icon: location.icon,
+        ...mapPhoto(location.photoPath),
+      },
       path,
       children: children.map((child) => ({
         id: child.id,
         name: child.name,
         kind: child.kind,
         icon: child.icon,
+        ...mapPhoto(child.photoPath),
         itemsCount: child._count.items,
       })),
       items: items.map(mapItem),
@@ -164,16 +175,19 @@ export class LocationsService {
       }
     }
 
-    return this.prisma.location.create({
+    const location = await this.prisma.location.create({
       data: {
         householdId,
         name: dto.name,
         kind: dto.kind,
         parentId: dto.parentId ?? null,
         icon: dto.icon ?? null,
+        photoPath: dto.photoPath ?? null,
         sortOrder: dto.sortOrder,
       },
     });
+
+    return { ...location, ...mapPhoto(location.photoPath) };
   }
 
   async update(userId: string, householdId: string, locationId: string, dto: UpdateLocationDto) {
@@ -202,6 +216,7 @@ export class LocationsService {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.kind !== undefined ? { kind: dto.kind } : {}),
         ...(dto.icon !== undefined ? { icon: dto.icon } : {}),
+        ...(dto.photoPath !== undefined ? { photoPath: dto.photoPath } : {}),
         ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
         ...(dto.parentId !== undefined ? { parentId: dto.parentId } : {}),
       },
@@ -211,7 +226,11 @@ export class LocationsService {
       throw new NotFoundException({ error: 'NOT_FOUND', message: 'Місце не знайдено' });
     }
 
-    return this.prisma.location.findFirstOrThrow({ where: { id: locationId, householdId } });
+    const location = await this.prisma.location.findFirstOrThrow({
+      where: { id: locationId, householdId },
+    });
+
+    return { ...location, ...mapPhoto(location.photoPath) };
   }
 
   async remove(userId: string, householdId: string, locationId: string) {

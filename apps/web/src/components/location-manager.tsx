@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { useCreateLocation, useDeleteLocation, useUpdateLocation } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
+import { PhotoInput, type PhotoValue } from './photo-input';
 
 type Kind = 'room' | 'furniture' | 'container';
 
@@ -15,7 +16,7 @@ export function LocationManager({
   parentId,
 }: {
   householdId: string;
-  location: { id: string; name: string; kind: string; icon: string | null };
+  location: { id: string; name: string; kind: string; icon: string | null } & PhotoValue;
   parentId: string | null;
 }) {
   const { t } = useI18n();
@@ -27,12 +28,16 @@ export function LocationManager({
 
   const [name, setName] = useState(location.name);
   const [icon, setIcon] = useState(location.icon ?? '');
+  // Undefined until the user changes the photo, so a rename never sends it.
+  const [newPhoto, setNewPhoto] = useState<PhotoValue | undefined>();
+  const [uploading, setUploading] = useState(false);
   const [childName, setChildName] = useState('');
   const [childKind, setChildKind] = useState<Kind>('container');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const isDirty = name.trim() !== location.name || (icon || null) !== location.icon;
+  const isDirty =
+    name.trim() !== location.name || (icon || null) !== location.icon || newPhoto !== undefined;
 
   function handleRename(event: FormEvent): void {
     event.preventDefault();
@@ -40,9 +45,18 @@ export function LocationManager({
     setMessage(null);
 
     updateLocation.mutate(
-      { locationId: location.id, name: name.trim(), icon: icon.trim() || null },
       {
-        onSuccess: () => setMessage(t('common.saved')),
+        locationId: location.id,
+        name: name.trim(),
+        icon: icon.trim() || null,
+        photoPath: newPhoto?.photoPath,
+      },
+      {
+        onSuccess: () => {
+          setMessage(t('common.saved'));
+          // Keeps a photo picked while this save was running.
+          setNewPhoto((current) => (current === newPhoto ? undefined : current));
+        },
         onError: (mutationError) =>
           setError(
             mutationError instanceof ApiError && mutationError.isConflict
@@ -125,10 +139,22 @@ export function LocationManager({
               placeholder="📦"
             />
           </div>
+          <PhotoInput
+            value={newPhoto ?? location}
+            onChange={(photo) =>
+              setNewPhoto(photo.photoPath === location.photoPath ? undefined : photo)
+            }
+            onError={(photoError) => {
+              setMessage(null);
+              setError(photoError);
+            }}
+            onUploadingChange={setUploading}
+            removable
+          />
           <button
             type="submit"
             className="btn-primary w-full sm:w-auto"
-            disabled={!isDirty || !name.trim() || updateLocation.isPending}
+            disabled={!isDirty || !name.trim() || uploading || updateLocation.isPending}
           >
             {updateLocation.isPending ? t('common.saving') : t('common.save')}
           </button>
