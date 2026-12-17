@@ -61,6 +61,7 @@ export class SearchService {
       FROM items i
       LEFT JOIN locations  l ON l.id = i."locationId"
       LEFT JOIN categories c ON c.id = i."categoryId"
+      LEFT JOIN categories p ON p.id = c."parentId"
       WHERE i."householdId" = ${householdId}::uuid   -- ← авторизація прямо в запиті
         AND i."deletedAt" IS NULL
         AND (
@@ -69,6 +70,7 @@ export class SearchService {
           OR i.notes ILIKE ${pattern}
           OR l.name ILIKE ${pattern}      -- знайти все, що лежить у «тумбочці»
           OR c.name ILIKE ${pattern}      -- або все з категорії «консервація»
+          OR p.name ILIKE ${pattern}
         )
       ORDER BY rank DESC, i.name ASC
       LIMIT ${limit}

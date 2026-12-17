@@ -2,7 +2,7 @@ import type { Category, Item, Location, Prisma, Purchase } from '@prisma/client'
 import { publicUrl } from '../storage/storage.service';
 
 type ItemWithRelations = Item & {
-  category?: Category | null;
+  category?: (Category & { parent: Category | null }) | null;
   location?: Location | null;
   purchases?: Purchase[];
 };
@@ -46,7 +46,15 @@ export function mapItem(item: ItemWithRelations) {
     notes: item.notes,
     version: item.version,
     category: item.category
-      ? { id: item.category.id, name: item.category.name, slug: item.category.slug, icon: item.category.icon }
+      ? {
+          id: item.category.id,
+          name: item.category.name,
+          slug: item.category.slug,
+          icon: item.category.icon,
+          parent: item.category.parent
+            ? { id: item.category.parent.id, name: item.category.parent.name }
+            : null,
+        }
       : null,
     location: item.location
       ? { id: item.location.id, name: item.location.name, kind: item.location.kind, icon: item.location.icon }

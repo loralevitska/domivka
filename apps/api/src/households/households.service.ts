@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 
 import { PrismaService } from '../prisma/prisma.service';
 import { HouseholdAccessService } from './household-access.service';
-import { DEFAULT_CATEGORIES, DEFAULT_LOCATIONS } from './household.defaults';
+import { createDefaultCategories, DEFAULT_LOCATIONS } from './household.defaults';
 import type { AddMemberDto, CreateHouseholdDto, UpdateHouseholdDto } from './households.dto';
 
 @Injectable()
@@ -59,15 +59,7 @@ export class HouseholdsService {
       });
 
       if (dto.withDefaults) {
-        await tx.category.createMany({
-          data: DEFAULT_CATEGORIES.map((c, i) => ({
-            householdId: household.id,
-            name: c.name,
-            slug: c.slug,
-            icon: c.icon,
-            sortOrder: i,
-          })),
-        });
+        await createDefaultCategories(tx, household.id);
 
         await tx.location.createMany({
           data: DEFAULT_LOCATIONS.map((l, i) => ({

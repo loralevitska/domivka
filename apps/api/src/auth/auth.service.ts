@@ -5,7 +5,7 @@ import { timingSafeEqual } from 'node:crypto';
 
 import { PrismaService } from '../prisma/prisma.service';
 import type { LoginDto, RegisterDto, UpdateMeDto } from './auth.dto';
-import { DEFAULT_CATEGORIES, DEFAULT_LOCATIONS } from '../households/household.defaults';
+import { createDefaultCategories, DEFAULT_LOCATIONS } from '../households/household.defaults';
 
 @Injectable()
 export class AuthService {
@@ -37,15 +37,7 @@ export class AuthService {
         data: { userId: created.id, householdId: household.id, role: 'owner' },
       });
 
-      await tx.category.createMany({
-        data: DEFAULT_CATEGORIES.map((category, index) => ({
-          householdId: household.id,
-          name: category.name,
-          slug: category.slug,
-          icon: category.icon,
-          sortOrder: index,
-        })),
-      });
+      await createDefaultCategories(tx, household.id);
 
       for (const [index, room] of DEFAULT_LOCATIONS.entries()) {
         await tx.location.create({

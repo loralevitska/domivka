@@ -181,6 +181,10 @@ model Category {
   householdId String    @db.Uuid
   household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
+  parentId String?    @db.Uuid
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children Category[] @relation("CategoryTree")
+
   name String
   slug String
   icon String?
@@ -194,6 +198,7 @@ model Category {
 
   @@unique([householdId, slug])
   @@index([householdId])
+  @@index([householdId, parentId])
   @@map("categories")
 }
 
