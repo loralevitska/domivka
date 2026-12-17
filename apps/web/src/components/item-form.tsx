@@ -1,21 +1,26 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
 import { api, ApiError } from '@/lib/api-client';
-import { useCategories, useLocationTree } from '@/lib/queries';
+import { nestCategories } from '@/lib/nest-categories';
+import { queryKeys, useCategories, useInvalidateItemViews, useLocationTree } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
 import type { ItemDetail, LocationNode } from '@/lib/types';
 
 interface Props {
   householdId: string;
   item?: ItemDetail;
+  onSaved?: () => void;
 }
 
-export function ItemForm({ householdId, item }: Props) {
+export function ItemForm({ householdId, item, onSaved }: Props) {
   const { t } = useI18n();
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const invalidateItemViews = useInvalidateItemViews(householdId);
 
   const { data: categories } = useCategories(householdId);
   const { data: tree } = useLocationTree(householdId);
@@ -90,11 +95,13 @@ export function ItemForm({ householdId, item }: Props) {
       };
 
       if (item) {
-        await api.patch(`/households/${householdId}/items/${item.id}`, {
+        const updated = await api.patch<ItemDetail>(`/households/${householdId}/items/${item.id}`, {
           ...payload,
           version: item.version,
         });
-        router.push(`/items/${item.id}`);
+        queryClient.setQueryData(queryKeys.item(householdId, item.id), updated);
+        invalidateItemViews();
+        onSaved?.();
       } else {
         const purchases = places
           .filter((place) => place.shopName.trim() || place.url.trim() || place.price)
@@ -112,6 +119,7 @@ export function ItemForm({ householdId, item }: Props) {
           ...payload,
           purchases,
         });
+        invalidateItemViews();
         router.push(`/items/${created.id}`);
       }
 
@@ -235,11 +243,14 @@ export function ItemForm({ householdId, item }: Props) {
             onChange={(event) => setCategoryId(event.target.value)}
           >
             <option value="">—</option>
-            {(categories ?? []).map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.icon} {category.name}
-              </option>
-            ))}
+            {nestCategories(categories ?? []).flatMap((category) =>
+              [category, ...category.subcategories].map(({ id, parentId, icon, name: label }) => (
+                <option key={id} value={id}>
+                  {parentId ? '\u00a0'.repeat(3) : ''}
+                  {icon} {label}
+                </option>
+              )),
+            )}
           </select>
         </div>
       </div>

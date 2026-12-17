@@ -11,9 +11,11 @@ import { useI18n } from '@/i18n/i18n-context';
 export function CategoryManager({
   householdId,
   category,
+  hasSubcategories,
 }: {
   householdId: string;
-  category: { id: string; name: string; icon: string | null };
+  category: { id: string; name: string; icon: string | null; parent: { id: string } | null };
+  hasSubcategories: boolean;
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -25,6 +27,11 @@ export function CategoryManager({
   const [icon, setIcon] = useState(category.icon ?? '');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const { parent } = category;
+  const deleteWarning = t(
+    hasSubcategories ? 'categories.deleteWithSubcategoriesWarning' : 'categories.deleteWarning',
+  );
 
   const isDirty = name.trim() !== category.name || (icon || null) !== category.icon;
 
@@ -48,10 +55,11 @@ export function CategoryManager({
   }
 
   function handleDelete(): void {
-    if (!window.confirm(`${t('categories.deleteConfirm')}\n\n${t('categories.deleteWarning')}`)) return;
+    const question = t(parent ? 'categories.deleteSubcategoryConfirm' : 'categories.deleteConfirm');
+    if (!window.confirm(`${question}\n\n${deleteWarning}`)) return;
 
     deleteCategory.mutate(category.id, {
-      onSuccess: () => router.replace('/categories'),
+      onSuccess: () => router.replace(parent ? `/categories/${parent.id}` : '/categories'),
       onError: () => setError('Не вдалося видалити'),
     });
   }
@@ -76,7 +84,7 @@ export function CategoryManager({
 
         <form onSubmit={handleSave} className="space-y-2">
           <label className="label" htmlFor="cat-name">
-            {t('categories.name')}
+            {t(parent ? 'categories.subcategoryName' : 'categories.name')}
           </label>
           <div className="flex gap-2">
             <input
@@ -107,14 +115,14 @@ export function CategoryManager({
 
         <div className="border-t border-forest-700/70 pt-4">
           <p className="text-sm font-medium text-sage-200">{t('common.danger')}</p>
-          <p className="mt-1 text-xs text-sage-200">{t('categories.deleteWarning')}</p>
+          <p className="mt-1 text-xs text-sage-200">{deleteWarning}</p>
           <button
             type="button"
             onClick={handleDelete}
             disabled={deleteCategory.isPending}
             className="btn-ghost mt-3 border-honey-600/50 text-honey-400"
           >
-            🗑️ {t('categories.delete')}
+            🗑️ {t(parent ? 'categories.deleteSubcategory' : 'categories.delete')}
           </button>
         </div>
       </div>
@@ -122,7 +130,13 @@ export function CategoryManager({
   );
 }
 
-export function CategoryCreateForm({ householdId }: { householdId: string }) {
+export function CategoryCreateForm({
+  householdId,
+  parentId,
+}: {
+  householdId: string;
+  parentId?: string;
+}) {
   const { t } = useI18n();
   const createCategory = useCreateCategory(householdId);
 
@@ -135,7 +149,7 @@ export function CategoryCreateForm({ householdId }: { householdId: string }) {
     setError(null);
 
     createCategory.mutate(
-      { name: name.trim(), icon: icon.trim() || null },
+      { name: name.trim(), icon: icon.trim() || null, parentId },
       {
         onSuccess: () => {
           setName('');
@@ -158,8 +172,8 @@ export function CategoryCreateForm({ householdId }: { householdId: string }) {
           className="input flex-1"
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder={t('categories.namePlaceholder')}
-          aria-label={t('categories.name')}
+          placeholder={t(parentId ? 'categories.subcategoryPlaceholder' : 'categories.namePlaceholder')}
+          aria-label={t(parentId ? 'categories.subcategoryName' : 'categories.name')}
           maxLength={60}
           required
         />
@@ -184,7 +198,7 @@ export function CategoryCreateForm({ householdId }: { householdId: string }) {
         className="btn-primary w-full sm:w-auto"
         disabled={!name.trim() || createCategory.isPending}
       >
-        + {t('categories.add')}
+        + {t(parentId ? 'categories.addSubcategory' : 'categories.add')}
       </button>
     </form>
   );

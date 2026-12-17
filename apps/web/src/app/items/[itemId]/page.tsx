@@ -33,7 +33,12 @@ export default function ItemPage() {
       <div className="mx-auto max-w-2xl space-y-6">
         <h1 className="text-2xl font-semibold tracking-tight">{t('item.edit')}</h1>
         {/* A new version remounts the form so its state resets to the saved item. */}
-        <ItemForm key={item.version} householdId={householdId} item={item} />
+        <ItemForm
+          key={item.version}
+          householdId={householdId}
+          item={item}
+          onSaved={() => setEditing(false)}
+        />
       </div>
     );
   }
@@ -57,6 +62,21 @@ export default function ItemPage() {
 
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight">{item.name}</h1>
+          {item.category ? (
+            <p className="mt-1 break-words text-sm text-sage-200">
+              {item.category.parent ? (
+                <>
+                  <Link href={`/categories/${item.category.parent.id}`} className="hover:text-honey-500">
+                    {item.category.parent.name}
+                  </Link>
+                  <span aria-hidden> › </span>
+                </>
+              ) : null}
+              <Link href={`/categories/${item.category.id}`} className="hover:text-honey-500">
+                {item.category.name}
+              </Link>
+            </p>
+          ) : null}
           {item.description ? <p className="mt-1 text-sage-200">{item.description}</p> : null}
 
           <div className="mt-3">

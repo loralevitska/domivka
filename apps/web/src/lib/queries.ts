@@ -9,6 +9,7 @@ import {
 
 import { api, newIdempotencyKey } from './api-client';
 import type {
+  CategoryContents,
   CategorySummary,
   DashboardStats,
   HouseholdDetail,
@@ -120,10 +121,7 @@ export function useCategoryContents(householdId: string | null, categoryId: stri
   return useQuery({
     queryKey: queryKeys.category(householdId ?? '', categoryId),
     queryFn: ({ signal }) =>
-      api.get<{ category: CategorySummary; items: ItemDetail[] }>(
-        `/households/${householdId}/categories/${categoryId}`,
-        signal,
-      ),
+      api.get<CategoryContents>(`/households/${householdId}/categories/${categoryId}`, signal),
     enabled: Boolean(householdId && categoryId),
   });
 }
@@ -329,27 +327,29 @@ export function useDeleteLocation(householdId: string) {
   });
 }
 
-function useInvalidateCategories(householdId: string) {
+export function useInvalidateItemViews(householdId: string) {
   const queryClient = useQueryClient();
 
   return () => {
     void queryClient.invalidateQueries({ queryKey: ['categories', householdId] });
     void queryClient.invalidateQueries({ queryKey: ['items', householdId] });
+    void queryClient.invalidateQueries({ queryKey: ['locations', householdId] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.stats(householdId) });
   };
 }
 
 export function useCreateCategory(householdId: string) {
-  const invalidate = useInvalidateCategories(householdId);
+  const invalidate = useInvalidateItemViews(householdId);
 
   return useMutation({
-    mutationFn: (input: { name: string; icon?: string | null }) =>
+    mutationFn: (input: { name: string; icon?: string | null; parentId?: string }) =>
       api.post<{ id: string }>(`/households/${householdId}/categories`, input),
     onSuccess: invalidate,
   });
 }
 
 export function useUpdateCategory(householdId: string) {
-  const invalidate = useInvalidateCategories(householdId);
+  const invalidate = useInvalidateItemViews(householdId);
 
   return useMutation({
     mutationFn: ({
@@ -365,7 +365,7 @@ export function useUpdateCategory(householdId: string) {
 }
 
 export function useDeleteCategory(householdId: string) {
-  const invalidate = useInvalidateCategories(householdId);
+  const invalidate = useInvalidateItemViews(householdId);
 
   return useMutation({
     mutationFn: (categoryId: string) =>

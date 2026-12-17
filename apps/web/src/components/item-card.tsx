@@ -18,7 +18,7 @@ export function ItemGrid({
   return (
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => (
-        <li key={item.id}>
+        <li key={item.id} className="min-w-0">
           <ItemCard item={item} householdId={householdId} showLocation={showLocation} />
         </li>
       ))}
@@ -76,9 +76,12 @@ export function ItemCard({
           ) : null}
 
           {item.category ? (
-            <span className="chip mt-1.5">
+            <span className="chip mt-1.5 max-w-full">
               <span aria-hidden>{item.category.icon}</span>
-              {item.category.name}
+              <span className="truncate">
+                {item.category.parent ? `${item.category.parent.name} › ` : null}
+                {item.category.name}
+              </span>
             </span>
           ) : null}
         </div>
