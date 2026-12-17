@@ -73,6 +73,11 @@ approver: their frontmatter sets it. Each agent replies with one line;
 you are notified when it finishes, and you advance that job then. While agents
 run, don't poll and don't wait: end your turn with a one-line status.
 
+An agent's one-line reply is its finish: advance the job in that same turn.
+Never hold a step until a later "agent finished" notice arrives. That notice
+does not wake you, so a held job stalls the whole run. If the reply arrives
+while the agent's process is still exiting, run the next step anyway.
+
 Every prompt starts with the job's header, built from `job.json`:
 
 ```
