@@ -7,6 +7,7 @@ import { ItemGrid } from '@/components/item-card';
 import { LocationManager } from '@/components/location-manager';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { useHousehold } from '@/lib/household-context';
+import { kindIcon } from '@/lib/kind-icon';
 import { useLocationContents } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
 
@@ -43,7 +44,7 @@ export default function LocationPage() {
 
       <header className="flex items-center gap-3">
         <span aria-hidden className="text-3xl">
-          {data.location.icon ?? '📦'}
+          {data.location.icon ?? kindIcon(data.location.kind)}
         </span>
         <h1 className="text-2xl font-semibold tracking-tight">{data.location.name}</h1>
       </header>
@@ -62,7 +63,7 @@ export default function LocationPage() {
               <li key={child.id}>
                 <Link href={`/rooms/${child.id}`} className="card flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-forest-700/40">
                   <span aria-hidden className="text-xl">
-                    {child.icon ?? '📦'}
+                    {child.icon ?? kindIcon(child.kind)}
                   </span>
                   <span className="flex-1 truncate">{child.name}</span>
                   {child.itemsCount > 0 ? (

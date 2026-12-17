@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { kindIcon } from '@/lib/kind-icon';
 import type { LocationNode } from '@/lib/types';
 
 export function LocationTree({ nodes, level = 0 }: { nodes: LocationNode[]; level?: number }) {
@@ -67,13 +68,4 @@ function LocationBranch({ node, level }: { node: LocationNode; level: number }) 
 
 function countItems(node: LocationNode): number {
   return node.itemsCount + node.children.reduce((sum, child) => sum + countItems(child), 0);
-}
-
-function kindIcon(kind: LocationNode['kind']): string {
-  const icons: Record<LocationNode['kind'], string> = {
-    room: '🚪',
-    furniture: '🗄️',
-    container: '📦',
-  };
-  return icons[kind];
 }
