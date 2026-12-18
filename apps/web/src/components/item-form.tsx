@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
 import { api, ApiError } from '@/lib/api-client';
+import { flattenLocations } from '@/lib/flatten-locations';
 import { nestCategories } from '@/lib/nest-categories';
 import { queryKeys, useCategories, useInvalidateItemViews, useLocationTree } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
 import { PhotoInput, type PhotoValue } from './photo-input';
-import type { ItemDetail, LocationNode } from '@/lib/types';
+import type { ItemDetail } from '@/lib/types';
 
 interface Props {
   householdId: string;
@@ -54,7 +55,8 @@ export function ItemForm({ householdId, item, onSaved }: Props) {
     setPlaces((previous) => previous.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   }
 
-  const flatLocations = flatten(tree ?? []);
+  const flatLocations = flattenLocations(tree ?? []);
+  const selectedLocation = flatLocations.find((location) => location.id === locationId);
 
   async function handleSubmit(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -205,11 +207,11 @@ export function ItemForm({ householdId, item, onSaved }: Props) {
             <option value="">—</option>
             {flatLocations.map((location) => (
               <option key={location.id} value={location.id}>
-                {' '.repeat(location.depth * 3)}
-                {location.icon ?? '·'} {location.name}
+                {location.label}
               </option>
             ))}
           </select>
+          {selectedLocation ? <p className="mt-1 text-xs text-sage-200">{selectedLocation.path}</p> : null}
         </div>
 
         <div>
@@ -385,14 +387,4 @@ function emptyPlace(): PlaceDraft {
 
 function normalizeUrl(value: string): string {
   return /^https?:\/\//i.test(value) ? value : `https://${value}`;
-}
-
-function flatten(
-  nodes: LocationNode[],
-  depth = 0,
-): Array<{ id: string; name: string; icon: string | null; depth: number }> {
-  return nodes.flatMap((node) => [
-    { id: node.id, name: node.name, icon: node.icon, depth },
-    ...flatten(node.children, depth + 1),
-  ]);
 }
