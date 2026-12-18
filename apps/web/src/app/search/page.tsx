@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { useI18n } from '@/i18n/i18n-context';
 import { useHousehold } from '@/lib/household-context';
 import { useSearch } from '@/lib/queries';
+import { DEFAULT_ITEM_ICON } from '@/lib/item-icon';
 
 export default function SearchPage() {
   return (
@@ -76,7 +77,7 @@ function SearchPageContent() {
                       />
                     ) : (
                       <div aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-forest-900 text-xl">
-                        {result.category?.icon ?? '📦'}
+                        {result.category?.icon ?? DEFAULT_ITEM_ICON}
                       </div>
                     )}
 
