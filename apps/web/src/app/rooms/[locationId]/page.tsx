@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 
 import { ItemGrid } from '@/components/item-card';
 import { LocationManager } from '@/components/location-manager';
+import { PhotoViewer } from '@/components/photo-viewer';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { useHousehold } from '@/lib/household-context';
 import { kindIcon } from '@/lib/kind-icon';
@@ -43,10 +44,18 @@ export default function LocationPage() {
       </nav>
 
       <header className="flex items-center gap-3">
-        <span aria-hidden className="text-3xl">
-          {data.location.icon ?? kindIcon(data.location.kind)}
-        </span>
-        <h1 className="text-2xl font-semibold tracking-tight">{data.location.name}</h1>
+        {data.location.photoUrl ? (
+          <PhotoViewer
+            photoUrl={data.location.photoUrl}
+            thumbUrl={data.location.photoThumbUrl ?? data.location.photoUrl}
+            name={data.location.name}
+          />
+        ) : (
+          <span aria-hidden className="text-3xl">
+            {data.location.icon ?? kindIcon(data.location.kind)}
+          </span>
+        )}
+        <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight">{data.location.name}</h1>
       </header>
 
       <LocationManager
@@ -60,11 +69,23 @@ export default function LocationPage() {
           <h2 className="mb-3 text-lg font-medium">Усередині</h2>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {data.children.map((child) => (
-              <li key={child.id}>
+              <li key={child.id} className="min-w-0">
                 <Link href={`/rooms/${child.id}`} className="card flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-forest-700/40">
-                  <span aria-hidden className="text-xl">
-                    {child.icon ?? kindIcon(child.kind)}
-                  </span>
+                  {child.photoUrl ? (
+                    <img
+                      src={child.photoThumbUrl ?? child.photoUrl}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      width={40}
+                      height={40}
+                      className="-my-1.5 h-10 w-10 shrink-0 rounded-lg object-cover"
+                    />
+                  ) : (
+                    <span aria-hidden className="text-xl">
+                      {child.icon ?? kindIcon(child.kind)}
+                    </span>
+                  )}
                   <span className="flex-1 truncate">{child.name}</span>
                   {child.itemsCount > 0 ? (
                     <span className="chip shrink-0 tabular-nums">{child.itemsCount}</span>

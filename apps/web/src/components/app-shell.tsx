@@ -64,14 +64,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="text-lg font-semibold tracking-tight">{t('app.name')}</span>
           </Link>
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex min-w-0 items-center gap-2">
             <HouseholdSwitch />
             <LanguageSwitch />
             <Link
               href="/settings"
               aria-label={t('nav.settings')}
               title={t('nav.settings')}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-forest-700 text-sage-200 hover:bg-forest-800"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-forest-700 text-sage-200 hover:bg-forest-800"
             >
               <span aria-hidden>⚙️</span>
             </Link>

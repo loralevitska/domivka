@@ -150,6 +150,8 @@ model Location {
   kind String @default("container")
   icon String?
 
+  photoPath String?
+
   sortOrder Int @default(0)
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)

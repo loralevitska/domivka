@@ -313,8 +313,8 @@ export class ItemsService {
     };
   }
 
-  private toUpdateData(fields: Omit<UpdateItemDto, 'version'>): Prisma.ItemUpdateInput {
-    const data: Prisma.ItemUpdateInput = {};
+  private toUpdateData(fields: Omit<UpdateItemDto, 'version'>): Prisma.ItemUncheckedUpdateManyInput {
+    const data: Prisma.ItemUncheckedUpdateManyInput = {};
 
     if (fields.name !== undefined) data.name = fields.name;
     if (fields.description !== undefined) data.description = fields.description;
@@ -326,13 +326,8 @@ export class ItemsService {
       data.minQuantity = fields.minQuantity === null ? null : new Prisma.Decimal(fields.minQuantity);
     }
 
-    if (fields.categoryId !== undefined) {
-      data.category = fields.categoryId ? { connect: { id: fields.categoryId } } : { disconnect: true };
-    }
-
-    if (fields.locationId !== undefined) {
-      data.location = fields.locationId ? { connect: { id: fields.locationId } } : { disconnect: true };
-    }
+    if (fields.categoryId !== undefined) data.categoryId = fields.categoryId;
+    if (fields.locationId !== undefined) data.locationId = fields.locationId;
 
     return data;
   }

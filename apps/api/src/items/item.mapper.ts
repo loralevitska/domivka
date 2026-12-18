@@ -28,6 +28,14 @@ export function mapPurchase(purchase: Purchase) {
   };
 }
 
+export function mapPhoto(photoPath: string | null) {
+  return {
+    photoPath,
+    photoUrl: publicUrl(photoPath),
+    photoThumbUrl: photoPath ? publicUrl(photoPath.replace(/\.webp$/, '_thumb.webp')) : null,
+  };
+}
+
 export function mapItem(item: ItemWithRelations) {
   const quantity = Number(item.quantity);
   const minQuantity = toNumber(item.minQuantity);
@@ -40,9 +48,7 @@ export function mapItem(item: ItemWithRelations) {
     unit: item.unit,
     minQuantity,
     isLow: minQuantity !== null && quantity <= minQuantity,
-    photoPath: item.photoPath,
-    photoUrl: publicUrl(item.photoPath),
-    photoThumbUrl: item.photoPath ? publicUrl(item.photoPath.replace(/\.webp$/, '_thumb.webp')) : null,
+    ...mapPhoto(item.photoPath),
     notes: item.notes,
     version: item.version,
     category: item.category

@@ -90,6 +90,16 @@ export const uk = {
   'rooms.parentNone': '— окрема кімната —',
   'rooms.kind': 'Тип місця',
 
+  'photo.choose': 'Обрати фото',
+  'photo.replace': 'Замінити фото',
+  'photo.remove': 'Прибрати фото',
+  'photo.uploading': 'Завантажую фото…',
+  'photo.notImage': 'Оберіть, будь ласка, зображення',
+  'photo.tooLarge': 'Файл завеликий — до 8 МБ',
+  'photo.uploadFailed': 'Не вдалося завантажити фото',
+  'photo.viewFull': 'Відкрити фото на весь екран',
+  'photo.close': 'Закрити фото',
+
   'categories.title': 'Категорії',
   'categories.subtitle': 'Консервація, крупи, посуд — усе за групами',
   'categories.add': 'Додати категорію',
@@ -263,6 +273,16 @@ export const en: Record<TranslationKey, string> = {
   'rooms.parent': 'Inside of',
   'rooms.parentNone': '— standalone room —',
   'rooms.kind': 'Place type',
+
+  'photo.choose': 'Choose photo',
+  'photo.replace': 'Replace photo',
+  'photo.remove': 'Remove photo',
+  'photo.uploading': 'Uploading photo…',
+  'photo.notImage': 'Please choose an image',
+  'photo.tooLarge': 'The file is too large — up to 8 MB',
+  'photo.uploadFailed': 'Could not upload the photo',
+  'photo.viewFull': 'Open the photo full screen',
+  'photo.close': 'Close the photo',
 
   'categories.title': 'Categories',
   'categories.subtitle': 'Preserves, grains, dishes — grouped',

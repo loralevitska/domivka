@@ -302,6 +302,7 @@ export function useCreateLocation(householdId: string) {
 }
 
 export function useUpdateLocation(householdId: string) {
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateLocations(householdId);
 
   return useMutation({
@@ -314,8 +315,19 @@ export function useUpdateLocation(householdId: string) {
       kind?: 'room' | 'furniture' | 'container';
       parentId?: string | null;
       icon?: string | null;
-    }) => api.patch(`/households/${householdId}/locations/${locationId}`, input),
-    onSuccess: invalidate,
+      photoPath?: string | null;
+    }) =>
+      api.patch<LocationContents['location']>(
+        `/households/${householdId}/locations/${locationId}`,
+        input,
+      ),
+    onSuccess: (location) => {
+      queryClient.setQueryData<LocationContents>(
+        queryKeys.location(householdId, location.id),
+        (previous) => previous && { ...previous, location },
+      );
+      invalidate();
+    },
   });
 }
 

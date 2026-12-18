@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api-client';
 import { useCategories, useLocationTree } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
+import { PhotoInput, type PhotoValue } from './photo-input';
 import type { ItemDetail, LocationNode } from '@/lib/types';
 
 interface Props {
@@ -31,8 +32,10 @@ export function ItemForm({ householdId, item }: Props) {
   const [locationId, setLocationId] = useState(item?.location?.id ?? '');
   const [notes, setNotes] = useState(item?.notes ?? '');
 
-  const [photoPath, setPhotoPath] = useState<string | null>(item?.photoPath ?? null);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(item?.photoUrl ?? null);
+  const [photo, setPhoto] = useState<PhotoValue>({
+    photoPath: item?.photoPath ?? null,
+    photoUrl: item?.photoUrl ?? null,
+  });
 
   const [places, setPlaces] = useState<PlaceDraft[]>([]);
 
@@ -46,30 +49,6 @@ export function ItemForm({ householdId, item }: Props) {
   }
 
   const flatLocations = flatten(tree ?? []);
-
-  async function handlePhoto(file: File): Promise<void> {
-    setError(null);
-
-    if (!file.type.startsWith('image/')) {
-      setError('Оберіть, будь ласка, зображення');
-      return;
-    }
-    if (file.size > 8 * 1024 * 1024) {
-      setError('Файл завеликий — до 8 МБ');
-      return;
-    }
-
-    setPhotoPreview(URL.createObjectURL(file));
-
-    try {
-      const uploaded = await api.upload(file);
-      setPhotoPath(uploaded.photoPath);
-      setPhotoPreview(uploaded.url);
-    } catch (uploadError) {
-      setError(uploadError instanceof ApiError ? uploadError.message : 'Не вдалося завантажити фото');
-      setPhotoPreview(item?.photoUrl ?? null);
-    }
-  }
 
   async function handleSubmit(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -86,7 +65,7 @@ export function ItemForm({ householdId, item }: Props) {
         categoryId: categoryId || null,
         locationId: locationId || null,
         notes: notes.trim() || undefined,
-        photoPath,
+        photoPath: photo.photoPath,
       };
 
       if (item) {
@@ -244,31 +223,7 @@ export function ItemForm({ householdId, item }: Props) {
         </div>
       </div>
 
-      <div>
-        <label className="label" htmlFor="item-photo">
-          {t('item.photo')}
-        </label>
-        <div className="flex items-center gap-4">
-          {photoPreview ? (
-            <img src={photoPreview} alt="" className="h-20 w-20 rounded-xl object-cover" />
-          ) : (
-            <div aria-hidden className="flex h-20 w-20 items-center justify-center rounded-xl bg-forest-900 text-2xl">
-              📷
-            </div>
-          )}
-          <input
-            id="item-photo"
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void handlePhoto(file);
-            }}
-            className="text-sm text-sage-200 file:mr-3 file:rounded-lg file:border-0 file:bg-forest-700 file:px-3 file:py-2 file:text-cream"
-          />
-        </div>
-      </div>
+      <PhotoInput value={photo} onChange={setPhoto} onError={setError} />
 
       <div>
         <label className="label" htmlFor="item-notes">

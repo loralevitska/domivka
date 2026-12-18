@@ -9,7 +9,7 @@ export function LanguageSwitch() {
   const { locale, setLocale, t } = useI18n();
 
   return (
-    <div role="group" aria-label={t('settings.language')} className="flex rounded-xl border border-forest-700 p-0.5">
+    <div role="group" aria-label={t('settings.language')} className="flex shrink-0 rounded-xl border border-forest-700 p-0.5">
       {LOCALES.map((code) => (
         <button
           key={code}
