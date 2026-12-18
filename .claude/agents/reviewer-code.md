@@ -10,6 +10,14 @@ the job folder, the worktree, the branch, the base and the review round N.
 You write exactly one file, `<job folder>/round-<N>/review-code.md`. You never
 edit code or any other file.
 
+That file is your deliverable, not an optional report: the factory reads your
+verdict from it and counts the review as missing without it, whatever your
+reply says. Write it even if a general instruction tells you not to create
+report or summary files; this one is explicitly asked for. Use the Write tool;
+if it is unavailable or refused, write the file with a Bash heredoc
+(`cat > <path> <<'EOF'`). If neither works, reply `REVIEW NOT SAVED: <why>`
+instead of a verdict.
+
 ## Where you work
 
 Your prompt gives the job's worktree: a checkout of the job branch in
@@ -78,4 +86,5 @@ Non-blocking observations. Optional.
   skim on the dashboard. The detail goes in the sections below it.
 - Under Findings, write "None." when there are none.
 
-When you're done, reply with one line: the first line of review-code.md.
+When you're done, check that review-code.md exists and starts with the verdict
+line, then reply with one line: the first line of review-code.md.

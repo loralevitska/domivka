@@ -271,7 +271,7 @@ def cost_usd(job):
     total = 0.0
     for path in transcripts_dir().glob("*/subagents/agent-*.jsonl"):
         with path.open() as f:
-            first = f.readline()
+            first = next((l for l in f if "message" in json.loads(l)), None)
             if not first or needle not in prompt_text(first):
                 continue
             usage_by_message = {}

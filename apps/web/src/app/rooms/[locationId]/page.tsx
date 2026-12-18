@@ -8,6 +8,7 @@ import { LocationManager } from '@/components/location-manager';
 import { PhotoViewer } from '@/components/photo-viewer';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { useHousehold } from '@/lib/household-context';
+import { kindIcon } from '@/lib/kind-icon';
 import { useLocationContents } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
 
@@ -51,7 +52,7 @@ export default function LocationPage() {
           />
         ) : (
           <span aria-hidden className="text-3xl">
-            {data.location.icon ?? '📦'}
+            {data.location.icon ?? kindIcon(data.location.kind)}
           </span>
         )}
         <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight">{data.location.name}</h1>
@@ -82,7 +83,7 @@ export default function LocationPage() {
                     />
                   ) : (
                     <span aria-hidden className="text-xl">
-                      {child.icon ?? '📦'}
+                      {child.icon ?? kindIcon(child.kind)}
                     </span>
                   )}
                   <span className="flex-1 truncate">{child.name}</span>

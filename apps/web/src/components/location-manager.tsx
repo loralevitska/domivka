@@ -4,11 +4,12 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
 import { ApiError } from '@/lib/api-client';
+import { kindIcon } from '@/lib/kind-icon';
 import { useCreateLocation, useDeleteLocation, useUpdateLocation } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
+import type { LocationKind } from '@/lib/types';
+import { EmojiPicker } from './emoji-picker';
 import { PhotoInput, type PhotoValue } from './photo-input';
-
-type Kind = 'room' | 'furniture' | 'container';
 
 export function LocationManager({
   householdId,
@@ -16,7 +17,7 @@ export function LocationManager({
   parentId,
 }: {
   householdId: string;
-  location: { id: string; name: string; kind: string; icon: string | null } & PhotoValue;
+  location: { id: string; name: string; kind: LocationKind; icon: string | null } & PhotoValue;
   parentId: string | null;
 }) {
   const { t } = useI18n();
@@ -32,7 +33,8 @@ export function LocationManager({
   const [newPhoto, setNewPhoto] = useState<PhotoValue | undefined>();
   const [uploading, setUploading] = useState(false);
   const [childName, setChildName] = useState('');
-  const [childKind, setChildKind] = useState<Kind>('container');
+  const [childKind, setChildKind] = useState<LocationKind>('container');
+  const [childIcon, setChildIcon] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,10 +75,11 @@ export function LocationManager({
     setMessage(null);
 
     createLocation.mutate(
-      { name: childName.trim(), kind: childKind, parentId: location.id },
+      { name: childName.trim(), kind: childKind, icon: childIcon || null, parentId: location.id },
       {
         onSuccess: () => {
           setChildName('');
+          setChildIcon('');
           setMessage(t('common.saved'));
         },
         onError: (mutationError) =>
@@ -129,15 +132,7 @@ export function LocationManager({
               maxLength={80}
               required
             />
-            <input
-              className="input w-20 text-center"
-              value={icon}
-              onChange={(event) => setIcon(event.target.value)}
-              // An emoji is often two UTF-16 code units.
-              maxLength={2}
-              aria-label={t('categories.icon')}
-              placeholder="📦"
-            />
+            <EmojiPicker value={icon} defaultEmoji={kindIcon(location.kind)} onChange={setIcon} />
           </div>
           <PhotoInput
             value={newPhoto ?? location}
@@ -165,18 +160,21 @@ export function LocationManager({
             {t('rooms.addChild')}
           </label>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              id="child-name"
-              className="input flex-1"
-              value={childName}
-              onChange={(event) => setChildName(event.target.value)}
-              placeholder={t('rooms.namePlaceholder')}
-              maxLength={80}
-            />
+            <div className="flex flex-1 gap-2">
+              <input
+                id="child-name"
+                className="input flex-1"
+                value={childName}
+                onChange={(event) => setChildName(event.target.value)}
+                placeholder={t('rooms.namePlaceholder')}
+                maxLength={80}
+              />
+              <EmojiPicker value={childIcon} defaultEmoji={kindIcon(childKind)} onChange={setChildIcon} />
+            </div>
             <select
               className="input sm:w-44"
               value={childKind}
-              onChange={(event) => setChildKind(event.target.value as Kind)}
+              onChange={(event) => setChildKind(event.target.value as LocationKind)}
               aria-label={t('rooms.kind')}
             >
               <option value="container">{t('rooms.kind.container')}</option>

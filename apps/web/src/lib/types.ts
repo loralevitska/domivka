@@ -68,10 +68,12 @@ export interface LocationPhoto {
   photoThumbUrl: string | null;
 }
 
+export type LocationKind = 'room' | 'furniture' | 'container';
+
 export interface LocationNode extends LocationPhoto {
   id: string;
   name: string;
-  kind: 'room' | 'furniture' | 'container';
+  kind: LocationKind;
   icon: string | null;
   sortOrder: number;
   itemsCount: number;
@@ -79,9 +81,9 @@ export interface LocationNode extends LocationPhoto {
 }
 
 export interface LocationContents {
-  location: { id: string; name: string; kind: string; icon: string | null } & LocationPhoto;
+  location: { id: string; name: string; kind: LocationKind; icon: string | null } & LocationPhoto;
   path: Array<{ id: string; name: string; kind: string; icon: string | null }>;
-  children: Array<{ id: string; name: string; kind: string; icon: string | null; itemsCount: number } & LocationPhoto>;
+  children: Array<{ id: string; name: string; kind: LocationKind; icon: string | null; itemsCount: number } & LocationPhoto>;
   items: ItemSummary[];
 }
 
