@@ -43,6 +43,31 @@ npm run dev
 
 Demo login: `lora@domivka.local` / `domivka123` (a second account: `partner@domivka.local` / `domivka123`).
 
+## Photo storage in production
+
+Production must use `STORAGE_DRIVER=s3` with an S3-compatible bucket (for example Cloudflare R2).
+Render's disk is ephemeral: with the default `local` driver, uploaded photos are lost on every
+restart or redeploy while `photoPath` stays in the database, which leaves broken images.
+
+Set these env vars on the API:
+
+| Variable | What it is |
+|---|---|
+| `STORAGE_DRIVER` | `s3` in production (`local` is for development only) |
+| `S3_ENDPOINT` | The bucket's S3 API endpoint, e.g. `https://<account-id>.r2.cloudflarestorage.com` |
+| `S3_REGION` | Bucket region; `auto` for R2 (the default) |
+| `S3_BUCKET` | Bucket name |
+| `S3_ACCESS_KEY_ID` | Access key ID of an API token with write access to the bucket |
+| `S3_SECRET_ACCESS_KEY` | Secret access key of that token |
+| `PUBLIC_UPLOADS_BASE` | The bucket's public URL, e.g. `https://pub-xxx.r2.dev` |
+
+`PUBLIC_UPLOADS_BASE` must be the bucket's public URL, not `/uploads`: photo URLs are built as
+`<PUBLIC_UPLOADS_BASE>/<key>`, and `/uploads` is served only by the `local` driver.
+
+Each photo is stored as two objects, `photos/<id>.webp` (full size) and `photos/<id>_thumb.webp`
+(thumbnail). This is intended: only the full-size path is saved in the database, and the
+thumbnail URL is derived from it.
+
 ## Scripts
 
 | Command | What it does |
