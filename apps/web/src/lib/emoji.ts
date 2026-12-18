@@ -4,8 +4,8 @@ export const EMOJI_SECTIONS: Array<{ labelKey: TranslationKey; emojis: string[] 
   {
     labelKey: 'emoji.section.places',
     emojis: [
-      '🏠', '🏡', '🏘️', '🏢', '🏬', '🏪', '🏫', '🏨', '🏭', '🏚️', '🛖', '🏕️', '🚪', '🛏️', '🛋️', '🍳',
-      '🛁', '🚿', '🚽', '🚗', '🚙', '🚐',
+      '🏠', '🏡', '🏘️', '🏢', '🏬', '🏪', '🏫', '🏨', '🏭', '🏚️', '🛖', '🏕️', '🚪', '🛏️', '🛋️', '🛁',
+      '🚿', '🚽', '🚗', '🚙', '🚐',
     ],
   },
   {
@@ -15,8 +15,8 @@ export const EMOJI_SECTIONS: Array<{ labelKey: TranslationKey; emojis: string[] 
   {
     labelKey: 'emoji.section.containers',
     emojis: [
-      '📦', '🧰', '🗃️', '🗂️', '📁', '📂', '🗳️', '🎁', '🫙', '🥡', '🪣', '🧺', '🗑️', '📥', '👜', '👝',
-      '👛', '💼', '🧳', '🎒', '🛍️', '🛒',
+      '📦', '🧰', '🗃️', '🗂️', '📁', '📂', '🗳️', '🎁', '🫙', '🥡', '🪣', '🧺', '🗑️', '👜', '👝', '👛',
+      '💼', '🧳', '🎒', '🛍️',
     ],
   },
   {
@@ -71,7 +71,10 @@ export const EMOJI_SECTIONS: Array<{ labelKey: TranslationKey; emojis: string[] 
   },
   {
     labelKey: 'emoji.section.documents',
-    emojis: ['📄', '📃', '📓', '📒', '📔', '✏️', '🖊️', '🖍️', '📎', '🖇️', '📌', '🏷️', '✉️', '🧮', '💰', '💳'],
+    emojis: [
+      '📄', '📃', '📓', '📒', '📔', '✏️', '🖊️', '🖍️', '📎', '🖇️', '📌', '🏷️', '✉️', '📥', '🧮', '💰',
+      '💳',
+    ],
   },
   {
     labelKey: 'emoji.section.hobbies',
@@ -98,6 +101,6 @@ export const EMOJI_SECTIONS: Array<{ labelKey: TranslationKey; emojis: string[] 
   },
   {
     labelKey: 'emoji.section.other',
-    emojis: ['🖼️', '🕯️', '🕰️', '🏺', '🔑', '🗝️', '🔒', '🏆', '✈️', '❤️', '⭐', '☀️', '❄️', '💧', '🔥'],
+    emojis: ['🖼️', '🕯️', '🕰️', '🏺', '🔑', '🗝️', '🔒', '🛒', '🏆', '✈️', '❤️', '⭐', '☀️', '❄️', '💧', '🔥'],
   },
 ];
