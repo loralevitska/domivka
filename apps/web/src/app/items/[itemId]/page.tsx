@@ -11,6 +11,7 @@ import { ErrorState, LoadingState } from '@/components/states';
 import { useHousehold } from '@/lib/household-context';
 import { useAddToShoppingList, useDeleteItem, useItem } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
+import { DEFAULT_ITEM_ICON } from '@/lib/item-icon';
 
 export default function ItemPage() {
   const { t, locale } = useI18n();
@@ -56,7 +57,7 @@ export default function ItemPage() {
           <img src={item.photoUrl} alt="" className="h-32 w-32 rounded-2xl object-cover" />
         ) : (
           <div aria-hidden className="flex h-32 w-32 items-center justify-center rounded-2xl bg-forest-900 text-4xl">
-            {item.category?.icon ?? '📦'}
+            {item.category?.icon ?? DEFAULT_ITEM_ICON}
           </div>
         )}
 

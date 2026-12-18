@@ -45,6 +45,7 @@ export function ItemForm({ householdId, item, onSaved }: Props) {
   const [places, setPlaces] = useState<PlaceDraft[]>([]);
 
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isValid = name.trim().length > 0 && Number(quantity) >= 0;
@@ -234,7 +235,7 @@ export function ItemForm({ householdId, item, onSaved }: Props) {
         </div>
       </div>
 
-      <PhotoInput value={photo} onChange={setPhoto} onError={setError} />
+      <PhotoInput value={photo} onChange={setPhoto} onError={setError} onUploadingChange={setUploading} removable />
 
       <div>
         <label className="label" htmlFor="item-notes">
@@ -350,7 +351,7 @@ export function ItemForm({ householdId, item, onSaved }: Props) {
       )}
 
       <div className="flex gap-3 pt-2">
-        <button type="submit" className="btn-primary flex-1" disabled={!isValid || saving}>
+        <button type="submit" className="btn-primary flex-1" disabled={!isValid || saving || uploading}>
           {saving ? t('common.loading') : t('item.save')}
         </button>
         <button type="button" className="btn-ghost" onClick={() => router.back()}>

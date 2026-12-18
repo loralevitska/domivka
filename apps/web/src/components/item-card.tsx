@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { QuantityStepper } from './quantity-stepper';
 import { useI18n } from '@/i18n/i18n-context';
 import type { ItemSummary } from '@/lib/types';
+import { DEFAULT_ITEM_ICON } from '@/lib/item-icon';
 
 export function ItemGrid({
   items,
@@ -57,7 +58,7 @@ export function ItemCard({
             aria-hidden
             className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-forest-900 text-2xl"
           >
-            {item.category?.icon ?? '📦'}
+            {item.category?.icon ?? DEFAULT_ITEM_ICON}
           </div>
         )}
 
