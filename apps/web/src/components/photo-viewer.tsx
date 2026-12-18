@@ -27,7 +27,6 @@ export function PhotoViewer({
         <img src={thumbUrl} alt="" width={128} height={128} className="h-32 w-32 rounded-2xl object-cover" />
       </button>
 
-      {/* The dialog fills the screen, so a tap anywhere outside the photo lands on the dialog itself. */}
       <dialog
         ref={dialog}
         aria-label={name}
@@ -44,7 +43,6 @@ export function PhotoViewer({
         >
           <span aria-hidden>✕</span>
         </button>
-        {/* Lazy, so the full-size file loads only once the dialog opens. */}
         <img src={photoUrl} alt={name} loading="lazy" className="max-h-full max-w-full object-contain" />
       </dialog>
     </>

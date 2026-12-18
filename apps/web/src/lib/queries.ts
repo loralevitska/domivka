@@ -322,7 +322,6 @@ export function useUpdateLocation(householdId: string) {
         input,
       ),
     onSuccess: (location) => {
-      // Shows the saved state at once, so the old photo doesn't flash until the refetch.
       queryClient.setQueryData<LocationContents>(
         queryKeys.location(householdId, location.id),
         (previous) => previous && { ...previous, location },

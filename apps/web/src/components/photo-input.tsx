@@ -54,7 +54,6 @@ export function PhotoInput({
       const uploaded = await api.upload(file);
       onChange({ photoPath: uploaded.photoPath, photoUrl: uploaded.url });
     } catch (uploadError) {
-      // UPLOAD_FAILED means the response had no server text.
       onError(
         uploadError instanceof ApiError && uploadError.code !== 'UPLOAD_FAILED'
           ? uploadError.message
@@ -91,7 +90,6 @@ export function PhotoInput({
           hidden
           onChange={(event) => {
             const file = event.target.files?.[0];
-            // Without the reset, picking the same file again fires no change event.
             event.target.value = '';
             if (file) void handleFile(file);
           }}

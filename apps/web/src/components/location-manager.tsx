@@ -29,7 +29,6 @@ export function LocationManager({
 
   const [name, setName] = useState(location.name);
   const [icon, setIcon] = useState(location.icon ?? '');
-  // Undefined until the user changes the photo, so a rename never sends it.
   const [newPhoto, setNewPhoto] = useState<PhotoValue | undefined>();
   const [uploading, setUploading] = useState(false);
   const [childName, setChildName] = useState('');
@@ -56,7 +55,6 @@ export function LocationManager({
       {
         onSuccess: () => {
           setMessage(t('common.saved'));
-          // Keeps a photo picked while this save was running.
           setNewPhoto((current) => (current === newPhoto ? undefined : current));
         },
         onError: (mutationError) =>
