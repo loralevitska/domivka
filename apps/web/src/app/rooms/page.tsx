@@ -2,10 +2,12 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { EmojiPicker } from '@/components/emoji-picker';
 import { LocationTree } from '@/components/location-tree';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
 import { useHousehold } from '@/lib/household-context';
+import { kindIcon } from '@/lib/kind-icon';
 import { useCreateLocation, useLocationTree } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
 import type { LocationNode } from '@/lib/types';
@@ -20,6 +22,7 @@ export default function RoomsPage() {
   const [name, setName] = useState('');
   const [parentId, setParentId] = useState('');
   const [kind, setKind] = useState<'room' | 'furniture' | 'container'>('room');
+  const [icon, setIcon] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   function handleAdd(event: FormEvent): void {
@@ -28,9 +31,12 @@ export default function RoomsPage() {
     setError(null);
 
     createLocation.mutate(
-      { name: name.trim(), kind, parentId: parentId || null },
+      { name: name.trim(), kind, icon: icon || null, parentId: parentId || null },
       {
-        onSuccess: () => setName(''),
+        onSuccess: () => {
+          setName('');
+          setIcon('');
+        },
         onError: (addError) =>
           setError(
             addError instanceof ApiError && addError.isConflict
@@ -52,15 +58,18 @@ export default function RoomsPage() {
 
       <form onSubmit={handleAdd} className="card space-y-3 p-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
-          <input
-            className="input"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={t('rooms.namePlaceholder')}
-            aria-label={t('rooms.add')}
-            required
-            maxLength={80}
-          />
+          <div className="flex gap-2">
+            <input
+              className="input flex-1"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={t('rooms.namePlaceholder')}
+              aria-label={t('rooms.add')}
+              required
+              maxLength={80}
+            />
+            <EmojiPicker value={icon} defaultEmoji={kindIcon(kind)} onChange={setIcon} />
+          </div>
 
           <select
             className="input sm:w-44"
