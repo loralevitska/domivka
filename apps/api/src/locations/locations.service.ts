@@ -138,7 +138,7 @@ export class LocationsService {
       where: { householdId, deletedAt: null, locationId: { in: ids } },
       orderBy: [{ name: 'asc' }],
       take: 200,
-      include: { category: true, location: true },
+      include: { category: { include: { parent: true } }, location: true },
     });
 
     return {

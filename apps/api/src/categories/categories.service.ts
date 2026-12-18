@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { HouseholdAccessService } from '../households/household-access.service';
 import { mapItem } from '../items/item.mapper';
+import { categorySlug, slugify } from './category-slug';
 import type { CreateCategoryDto, UpdateCategoryDto } from './categories.dto';
 
 @Injectable()
@@ -21,12 +22,20 @@ export class CategoriesService {
       include: { _count: { select: { items: { where: { deletedAt: null } } } } },
     });
 
+    const subcategoryItems = new Map<string, number>();
+    for (const { parentId, _count } of categories) {
+      if (parentId) {
+        subcategoryItems.set(parentId, (subcategoryItems.get(parentId) ?? 0) + _count.items);
+      }
+    }
+
     return categories.map((category) => ({
       id: category.id,
       name: category.name,
       slug: category.slug,
       icon: category.icon,
-      itemsCount: category._count.items,
+      parentId: category.parentId,
+      itemsCount: category._count.items + (subcategoryItems.get(category.id) ?? 0),
     }));
   }
 
@@ -35,20 +44,43 @@ export class CategoriesService {
 
     const category = await this.prisma.category.findFirst({
       where: { id: categoryId, householdId },
+      include: {
+        parent: { select: { id: true, name: true } },
+        children: {
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+          include: { _count: { select: { items: { where: { deletedAt: null } } } } },
+        },
+      },
     });
     if (!category) {
       throw new NotFoundException({ error: 'NOT_FOUND', message: 'Категорію не знайдено' });
     }
 
     const items = await this.prisma.item.findMany({
-      where: { householdId, categoryId, deletedAt: null },
+      where: {
+        householdId,
+        categoryId: { in: [category.id, ...category.children.map((child) => child.id)] },
+        deletedAt: null,
+      },
       orderBy: [{ name: 'asc' }],
       take: 300,
-      include: { category: true, location: true },
+      include: { category: { include: { parent: true } }, location: true },
     });
 
     return {
-      category: { id: category.id, name: category.name, slug: category.slug, icon: category.icon },
+      category: {
+        id: category.id,
+        name: category.name,
+        slug: category.slug,
+        icon: category.icon,
+        parent: category.parent,
+      },
+      children: category.children.map((child) => ({
+        id: child.id,
+        name: child.name,
+        icon: child.icon,
+        itemsCount: child._count.items,
+      })),
       items: items.map(mapItem),
     };
   }
@@ -56,11 +88,15 @@ export class CategoriesService {
   async create(userId: string, householdId: string, dto: CreateCategoryDto) {
     await this.access.requireAccess(userId, householdId);
 
+    const parentId = dto.parentId ?? null;
+    if (parentId) await this.assertValidParent(householdId, parentId);
+
     return this.prisma.category.create({
       data: {
         householdId,
+        parentId,
         name: dto.name,
-        slug: dto.slug ?? this.slugify(dto.name),
+        slug: categorySlug(parentId, dto.slug ?? slugify(dto.name)),
         icon: dto.icon ?? null,
         sortOrder: dto.sortOrder,
       },
@@ -70,9 +106,38 @@ export class CategoriesService {
   async update(userId: string, householdId: string, categoryId: string, dto: UpdateCategoryDto) {
     await this.access.requireAccess(userId, householdId);
 
+    const category = await this.prisma.category.findFirst({
+      where: { id: categoryId, householdId },
+      select: { id: true, slug: true, parentId: true, _count: { select: { children: true } } },
+    });
+    if (!category) {
+      throw new NotFoundException({ error: 'NOT_FOUND', message: 'Категорію не знайдено' });
+    }
+
+    if (dto.parentId) {
+      if (dto.parentId === category.id) {
+        throw new BadRequestException({
+          error: 'INVALID_PARENT',
+          message: 'Категорія не може бути підкатегорією самої себе',
+        });
+      }
+
+      await this.assertValidParent(householdId, dto.parentId);
+
+      if (category._count.children > 0) {
+        throw new BadRequestException({
+          error: 'INVALID_PARENT',
+          message: 'Категорія з підкатегоріями не може сама стати підкатегорією',
+        });
+      }
+    }
+
+    const parentId = dto.parentId === undefined ? category.parentId : dto.parentId;
+    const slug = dto.slug ?? category.slug.slice(category.slug.indexOf('/') + 1);
+
     const result = await this.prisma.category.updateMany({
       where: { id: categoryId, householdId },
-      data: dto,
+      data: { ...dto, slug: categorySlug(parentId, slug) },
     });
 
     if (result.count === 0) {
@@ -93,23 +158,19 @@ export class CategoriesService {
     return { ok: true };
   }
 
-  private slugify(input: string): string {
-    const map: Record<string, string> = {
-      а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh',
-      з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n',
-      о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts',
-      ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ю: 'iu', я: 'ia',
-    };
-
-    const slug = input
-      .toLowerCase()
-      .split('')
-      .map((char) => map[char] ?? char)
-      .join('')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 60);
-
-    return slug || `cat-${Date.now().toString(36)}`;
+  private async assertValidParent(householdId: string, parentId: string): Promise<void> {
+    const parent = await this.prisma.category.findFirst({
+      where: { id: parentId, householdId },
+      select: { parentId: true },
+    });
+    if (!parent) {
+      throw new NotFoundException({ error: 'NOT_FOUND', message: 'Батьківську категорію не знайдено' });
+    }
+    if (parent.parentId) {
+      throw new BadRequestException({
+        error: 'INVALID_PARENT',
+        message: 'Підкатегорія не може мати власних підкатегорій',
+      });
+    }
   }
 }

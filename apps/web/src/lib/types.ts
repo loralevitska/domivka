@@ -21,7 +21,13 @@ export interface ItemSummary {
   photoThumbUrl: string | null;
   notes: string | null;
   version: number;
-  category: { id: string; name: string; slug: string; icon: string | null } | null;
+  category: {
+    id: string;
+    name: string;
+    slug: string;
+    icon: string | null;
+    parent: { id: string; name: string } | null;
+  } | null;
   location: { id: string; name: string; kind: string; icon: string | null } | null;
   createdAt: string;
   updatedAt: string;
@@ -92,7 +98,20 @@ export interface CategorySummary {
   name: string;
   slug: string;
   icon: string | null;
+  parentId: string | null;
   itemsCount: number;
+}
+
+export interface CategoryContents {
+  category: {
+    id: string;
+    name: string;
+    slug: string;
+    icon: string | null;
+    parent: { id: string; name: string } | null;
+  };
+  children: Array<{ id: string; name: string; icon: string | null; itemsCount: number }>;
+  items: ItemSummary[];
 }
 
 export interface ShoppingList {

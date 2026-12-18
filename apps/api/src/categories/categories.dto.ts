@@ -9,6 +9,7 @@ export const createCategorySchema = z.object({
     .max(60)
     .optional(),
   icon: z.string().trim().max(8).nullish(),
+  parentId: z.string().uuid().toLowerCase().nullish(),
   sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
 });
 export type CreateCategoryDto = z.infer<typeof createCategorySchema>;

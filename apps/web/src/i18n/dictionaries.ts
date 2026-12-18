@@ -111,6 +111,14 @@ export const uk = {
   'categories.delete': 'Видалити категорію',
   'categories.deleteConfirm': 'Видалити цю категорію?',
   'categories.deleteWarning': 'Речі не зникнуть — вони просто лишаться без категорії.',
+  'categories.deleteWithSubcategoriesWarning':
+    'Її підкатегорії теж буде видалено. Речі не зникнуть — вони просто лишаться без категорії.',
+  'categories.subcategories': 'Підкатегорії',
+  'categories.addSubcategory': 'Додати підкатегорію',
+  'categories.subcategoryName': 'Назва підкатегорії',
+  'categories.subcategoryPlaceholder': 'Наприклад: Солодке',
+  'categories.deleteSubcategory': 'Видалити підкатегорію',
+  'categories.deleteSubcategoryConfirm': 'Видалити цю підкатегорію?',
 
   'emoji.title': 'Оберіть значок',
   'emoji.clear': 'Прибрати',
@@ -295,6 +303,14 @@ export const en: Record<TranslationKey, string> = {
   'categories.delete': 'Delete category',
   'categories.deleteConfirm': 'Delete this category?',
   'categories.deleteWarning': 'Items are kept — they just lose their category.',
+  'categories.deleteWithSubcategoriesWarning':
+    'Its subcategories will be deleted too. Items are kept — they just lose their category.',
+  'categories.subcategories': 'Subcategories',
+  'categories.addSubcategory': 'Add subcategory',
+  'categories.subcategoryName': 'Subcategory name',
+  'categories.subcategoryPlaceholder': 'E.g. Sweet',
+  'categories.deleteSubcategory': 'Delete subcategory',
+  'categories.deleteSubcategoryConfirm': 'Delete this subcategory?',
 
   'emoji.title': 'Choose an icon',
   'emoji.clear': 'Clear',

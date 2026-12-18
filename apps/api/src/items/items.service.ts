@@ -63,7 +63,9 @@ export class ItemsService {
     const where: Prisma.ItemWhereInput = {
       householdId,
       deletedAt: null,
-      ...(query.categoryId ? { categoryId: query.categoryId } : {}),
+      ...(query.categoryId
+        ? { category: { OR: [{ id: query.categoryId }, { parentId: query.categoryId }] } }
+        : {}),
       ...(query.locationId ? { locationId: query.locationId } : {}),
       ...(cursor
         ? {
@@ -82,7 +84,7 @@ export class ItemsService {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       // One extra row tells whether a next page exists.
       take: query.limit + 1,
-      include: { category: true, location: true },
+      include: { category: { include: { parent: true } }, location: true },
     });
 
     const hasMore = items.length > query.limit;
@@ -105,7 +107,7 @@ export class ItemsService {
     const item = await this.prisma.item.findFirst({
       where: { id: itemId, householdId, deletedAt: null },
       include: {
-        category: true,
+        category: { include: { parent: true } },
         location: true,
         purchases: { orderBy: { purchasedAt: 'desc' }, take: 20 },
       },
@@ -256,7 +258,7 @@ export class ItemsService {
         where: { householdId, deletedAt: null },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: 6,
-        include: { category: true, location: true },
+        include: { category: { include: { parent: true } }, location: true },
       }),
     ]);
 
