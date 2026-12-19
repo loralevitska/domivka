@@ -6,11 +6,11 @@ import { EmojiPicker } from '@/components/emoji-picker';
 import { LocationTree } from '@/components/location-tree';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
+import { flattenLocations } from '@/lib/flatten-locations';
 import { useHousehold } from '@/lib/household-context';
 import { kindIcon } from '@/lib/kind-icon';
 import { useCreateLocation, useLocationTree } from '@/lib/queries';
 import { useI18n } from '@/i18n/i18n-context';
-import type { LocationNode } from '@/lib/types';
 
 export default function RoomsPage() {
   const { t } = useI18n();
@@ -47,7 +47,7 @@ export default function RoomsPage() {
     );
   }
 
-  const flat = flatten(data ?? []);
+  const flat = flattenLocations(data ?? []);
 
   return (
     <div className="space-y-6">
@@ -91,8 +91,7 @@ export default function RoomsPage() {
             <option value="">{t('rooms.parentNone')}</option>
             {flat.map((location) => (
               <option key={location.id} value={location.id}>
-                {' '.repeat(location.depth * 3)}
-                {location.name}
+                {location.label}
               </option>
             ))}
           </select>
@@ -123,11 +122,4 @@ export default function RoomsPage() {
       ) : null}
     </div>
   );
-}
-
-function flatten(nodes: LocationNode[], depth = 0): Array<{ id: string; name: string; depth: number }> {
-  return nodes.flatMap((node) => [
-    { id: node.id, name: node.name, depth },
-    ...flatten(node.children, depth + 1),
-  ]);
 }
